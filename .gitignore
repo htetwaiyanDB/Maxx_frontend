@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# environment files (keep .env.example committed)
+.env
+.env.local
+.env.*.local
+
+# archives / editor / OS files
+src.zip
+.vscode/
+.DS_Store
+Thumbs.db
