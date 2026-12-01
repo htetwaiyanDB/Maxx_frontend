@@ -10,6 +10,14 @@
   # tsc -b + vite 5 need Node 18+; pin a version so builds are reproducible.
   NODE_VERSION = "20"
   NPM_FLAGS = "--no-audit --no-fund"
+  # Deployed Medusa backend. Vite inlines VITE_* values at build time.
+  VITE_MEDUSA_BACKEND_URL = "https://apimedusa.winterarc.asia"
+  # Publishable key OF THE DEPLOYED BACKEND (apk_01M8R4F4SSFXFMCAQNX57ZHG29,
+  # linked to the "Maxx Moto" sales channel). It is a PUBLISHABLE key: it ships
+  # in the browser bundle anyway, so committing it is harmless. Refresh it with
+  #   npm run admin:keys -- --email admin@winterarc.asia --password <password>
+  VITE_MEDUSA_PUBLISHABLE_KEY = "pk_24a9930319c7972857ec76bc441a0088526cfb83e3ccc8b7414e5930e751104a"
+  VITE_SUPPORT_PHONE = "+959974880709"
 
 # The storefront uses a pathname router (no router dependency): /products,
 # /product/:id, /finder, /orders, /orders/:id, /wishlist are handled in the app.

@@ -24,7 +24,7 @@ Create a `.env` file in the project root (it is git-ignored):
 
 | Variable | Description |
 | --- | --- |
-| `VITE_MEDUSA_BACKEND_URL` | Base URL of the Medusa backend, no trailing slash (e.g. `http://localhost:9000`) |
+| `VITE_MEDUSA_BACKEND_URL` | Base URL of the Medusa backend, no trailing slash (local: `http://localhost:9000`, deployed: `https://apimedusa.winterarc.asia`) |
 | `VITE_MEDUSA_PUBLISHABLE_KEY` | Publishable API key from Medusa Admin → Settings → Publishable API keys |
 | `VITE_SUPPORT_PHONE` | Optional. Storefront hotline / Viber number in E.164, defaults to `+959974880709` |
 
@@ -37,6 +37,7 @@ Create a `.env` file in the project root (it is git-ignored):
 | `npm run preview` | Preview the production build locally |
 | `npm run test:logic` | Pure-logic tests (product mapping, routing, phone normalisation, MMK formatting, error codes) |
 | `npm run test:render` | Renders every route through `react-dom/server` with stubbed globals to catch render crashes |
+| `npm run check:api` | Calls the backend from `.env` (`/health`, `/store/regions`, categories, products, MaxX routes) and reports what works |
 
 The two test scripts bundle the real source with the `esbuild` that ships with Vite — no extra dependency is installed.
 
@@ -119,8 +120,60 @@ so **only pushed commits are deployed** — uncommitted local changes never reac
 
 Vite inlines `VITE_*` values at build time, so change a variable → trigger a new deploy.
 
-The backend must send CORS headers allowing the Netlify origin
-(`https://motorcycledemo.netlify.app`) for `x-publishable-api-key` and `Authorization`.
+`netlify.toml` already sets `VITE_MEDUSA_BACKEND_URL` for the build; the key can go there
+too or in the UI. Quick sanity check after setting them:
+
+```powershell
+npm run check:api
+# custom origins: $env:CHECK_ORIGINS="http://localhost:5173,https://your-site.netlify.app"; npm run check:api
+```
+
+The script prints PASS/FAIL for `/health`, regions, categories, products, the optional
+MaxX routes, and the CORS preflight of each `CHECK_ORIGINS` entry.
+
+### Reading the publishable key when the Admin UI shows `undefined`
+
+The Admin UI's copy button sometimes yields an empty/`undefined` value, and on this
+backend the reason is identifiable: the UI calls `/admin/publishable-api-keys`, which
+answers **404** here. The real route is `/admin/api-keys`. Ask the API directly instead
+(credentials are used once and never stored):
+
+```powershell
+npm run admin:keys -- --email admin@winterarc.asia --password 'your-password'
+# create a fresh key, and link it to a sales channel:
+npm run admin:keys -- --email admin@winterarc.asia --password 'your-password' \
+  --create "MAXX Storefront" --link-channel "Maxx Moto"
+```
+
+With exactly one sales channel on the backend the script links it automatically — a
+publishable key **must** be linked to a sales channel, otherwise `/store/products`
+fails with `Publishable key needs to have a sales channel configured` and the storefront
+shows an empty catalog.
+
+The last line it prints is ready to paste into `.env` (and it is already set in
+`netlify.toml` for the Netlify build):
+
+
+```
+VITE_MEDUSA_PUBLISHABLE_KEY=pk_…
+```
+
+`MEDUSA_ADMIN_EMAIL` / `MEDUSA_ADMIN_PASSWORD` can be set in `.env` to avoid typing them.
+
+### CORS on the Medusa backend
+
+The store API only answers browser requests from origins listed in the backend's
+`STORE_CORS`. Today `https://apimedusa.winterarc.asia` allows `http://localhost:5173`,
+`http://localhost:8000` and itself, but **not** the Netlify origin, so the live site would
+fail every request. On the server set (comma separated, no spaces, no trailing slash):
+
+```
+STORE_CORS=http://localhost:5173,https://motorcycledemo.netlify.app
+AUTH_CORS=http://localhost:5173,https://motorcycledemo.netlify.app
+ADMIN_CORS=https://apimedusa.winterarc.asia
+```
+
+then restart the Medusa process (or redeploy the container).
 
 ### Troubleshooting "This site can't be reached / ERR_CONNECTION_CLOSED"
 
