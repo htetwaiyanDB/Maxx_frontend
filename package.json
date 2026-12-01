@@ -10,6 +10,7 @@
     "test:logic": "node scripts/logic-tests.mjs",
     "test:render": "node scripts/smoke-render.mjs",
     "check:api": "node scripts/check-api.mjs",
+    "check:env": "node scripts/check-env.mjs",
     "admin:keys": "node scripts/admin-keys.mjs"
   },
   "dependencies": {

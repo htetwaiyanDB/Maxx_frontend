@@ -3,7 +3,9 @@
 # project (dist/ publish dir) and do not rewrite deep links to index.html.
 
 [build]
-  command = "npm run build"
+  # check:env fails the build (on Netlify) when a VITE_* value is missing, instead of
+  # silently shipping the http://localhost:9000 fallback to production.
+  command = "npm run check:env && npm run build"
   publish = "dist"
 
 [build.environment]

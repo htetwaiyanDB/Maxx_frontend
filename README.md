@@ -38,6 +38,8 @@ Create a `.env` file in the project root (it is git-ignored):
 | `npm run test:logic` | Pure-logic tests (product mapping, routing, phone normalisation, MMK formatting, error codes) |
 | `npm run test:render` | Renders every route through `react-dom/server` with stubbed globals to catch render crashes |
 | `npm run check:api` | Calls the backend from `.env` (`/health`, `/store/regions`, categories, products, MaxX routes) and reports what works |
+| `npm run check:env` | Prints the `VITE_*` values a build would inline; fails the Netlify build when one is missing or still `pk_...` |
+| `npm run admin:keys` | Logs into the Admin API and prints (or creates) the publishable key, linking a sales channel |
 
 The two test scripts bundle the real source with the `esbuild` that ships with Vite — no extra dependency is installed.
 
@@ -120,8 +122,24 @@ so **only pushed commits are deployed** — uncommitted local changes never reac
 
 Vite inlines `VITE_*` values at build time, so change a variable → trigger a new deploy.
 
-`netlify.toml` already sets `VITE_MEDUSA_BACKEND_URL` for the build; the key can go there
-too or in the UI. Quick sanity check after setting them:
+`netlify.toml` already sets all three for the build; the key can go there too or in the UI.
+A missing value does **not** break the build by itself: the app falls back to
+`http://localhost:9000` and the deployed page fails with
+`net::ERR_CONNECTION_REFUSED` (or `ERR_CONNECTION_CLOSED`) on `/store/regions` while every
+Netlify asset still loads. The build command therefore starts with `npm run check:env`,
+which prints the values the build will inline and **fails the build on Netlify** when one
+is missing, is still `pk_...`, or points at localhost. Look for that block at the top of
+the deploy log:
+
+```
+Environment check (Netlify build)
+  VITE_MEDUSA_BACKEND_URL      https://apimedusa.winterarc.asia
+  VITE_MEDUSA_PUBLISHABLE_KEY  pk_24a99…104a
+  VITE_SUPPORT_PHONE           +959974880709
+PASS all build-time variables are usable
+```
+
+Quick sanity check after setting them:
 
 ```powershell
 npm run check:api

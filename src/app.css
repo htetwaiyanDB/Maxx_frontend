@@ -38,6 +38,14 @@
   font-size: 12px;
   font-weight: 700;
 }
+.state-hint {
+  margin: 0;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .spin {
   animation: maxx-spin 1s linear infinite;
 }

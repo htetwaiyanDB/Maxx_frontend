@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
+import { backendConfigProblem } from '../../lib/maxx-api'
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
@@ -38,6 +39,7 @@ export function ErrorState({ message, onRetry, retryLabel }: { message: string; 
     <div className="state-block" role="alert">
       <AlertCircle size={22} aria-hidden="true" />
       <p>{message}</p>
+      {backendConfigProblem && <p className="state-hint">{backendConfigProblem}</p>}
       {onRetry && (
         <button type="button" className="state-action" onClick={onRetry}>
           {retryLabel}

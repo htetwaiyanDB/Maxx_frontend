@@ -11,6 +11,28 @@ import type {
 
 const baseUrl = (import.meta.env.VITE_MEDUSA_BACKEND_URL || 'http://localhost:9000').replace(/\/$/, '')
 const publishableKey = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY
+
+/**
+ * Non-null when the build itself is broken (missing env values), which is the
+ * usual cause of "products do not load" on a deployed site: Vite inlines the
+ * VITE_* values, so a missing backend URL falls back to http://localhost:9000
+ * in the shipped bundle and every /store call dies with ERR_CONNECTION_REFUSED.
+ * The catalog error card prints this so the cause is visible without DevTools.
+ */
+export const backendConfigProblem: string | null = (() => {
+  if (/^(https?:\/\/)?(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseUrl)) {
+    return `Backend URL is ${baseUrl}. Set VITE_MEDUSA_BACKEND_URL and redeploy.`
+  }
+  if (!publishableKey || publishableKey === 'pk_...' || publishableKey === 'undefined') {
+    return 'VITE_MEDUSA_PUBLISHABLE_KEY is missing. Set it and redeploy.'
+  }
+  return null
+})()
+
+if (import.meta.env.PROD && backendConfigProblem) {
+  console.error(`[maxx] ${backendConfigProblem} Requests go to ${baseUrl}.`)
+}
+
 const AUTH_TOKEN_STORAGE_KEY = 'maxx.customer.token'
 const MYANMAR_DIGITS = '၀၁၂၃၄၅၆၇၈၉'
 
