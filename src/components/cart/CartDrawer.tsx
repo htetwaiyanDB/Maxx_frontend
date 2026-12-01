@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Check, ShoppingCart, Tag, Trash2, X } from 'lucide-react'
+import type { MaxxPublicOrder } from '../../types/maxx'
+import { navigate } from '../../lib/router'
+import { fillTemplate } from '../../i18n'
+import { useCart } from '../../contexts/CartContext'
+import { useLanguage } from '../../contexts/LanguageContext'
+import { ConfirmDialog } from '../common/ConfirmDialog'
+import { EmptyState } from '../common/States'
+import { QuantityStepper } from '../common/QuantityStepper'
+import { CheckoutFlow } from '../checkout/CheckoutFlow'
+import { OrderConfirmation } from '../checkout/OrderConfirmation'
+
+export function CartDrawer() {
+  const { t, formatPrice } = useLanguage()
+  const cart = useCart()
+  const [completed, setCompleted] = useState<MaxxPublicOrder | null>(null)
+  const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
+  const [voucherInput, setVoucherInput] = useState('')
+  const closeRef = useRef<HTMLButtonElement | null>(null)
+  const { isOpen, closeCart } = cart
+
+  useEffect(() => {
+    if (!isOpen) return
+    closeRef.current?.focus()
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeCart()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, closeCart])
+
+  if (!isOpen) return null
+
+  const title = cart.view === 'done' ? t.doneTitle : cart.view === 'checkout' ? t.checkoutTitle : t.cartTitle
+
+  const close = () => {
+    closeCart()
+    setVoucherInput('')
+  }
+
+  return (
+    <div className="cart-layer">
+      <button className="cart-scrim" aria-label={t.closeCart} onClick={close} type="button" />
+      <section className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+        <div className="cart-drawer-head">
+          {cart.view === 'checkout' && (
+            <button className="drawer-back" onClick={() => cart.setView('cart')} aria-label={t.goBack} type="button">
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          )}
+          <div>
+            <span className="eyebrow">{t.maxxCheckout}</span>
+            <h2 id="cart-title">{title}</h2>
+          </div>
+          <button className="drawer-close" onClick={close} aria-label={t.closeCart} ref={closeRef} type="button">
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
+
+        {cart.view === 'cart' && (
+          <>
+            {cart.lines.length === 0 ? (
+              <EmptyState
+                icon={<ShoppingCart size={24} aria-hidden="true" />}
+                title={t.cartEmptyTitle}
+                text={t.cartEmptyText}
+                actionLabel={t.continueShopping}
+                onAction={() => {
+                  close()
+                  navigate('/products')
+                }}
+              />
+            ) : (
+              <>
+                <div className="cart-items-label">
+                  {cart.itemCount} {cart.itemCount === 1 ? t.item : t.items} · {t.cartTitle.toUpperCase()}
+                </div>
+                <div className="cart-items">
+                  {cart.lines.map((line) => {
+                    const outOfStock = line.inventoryQuantity != null && line.quantity > line.inventoryQuantity
+                    return (
+                      <article className="cart-item" key={line.id}>
+                        {line.thumbnail ? (
+                          <img src={line.thumbnail} alt="" loading="lazy" />
+                        ) : (
+                          <span className="cart-item-placeholder" aria-hidden="true" />
+                        )}
+                        <div className="cart-item-copy">
+                          <span>
+                            {line.sku ? `SKU ${line.sku}` : ''}
+                            {line.sku && line.variantTitle ? ' · ' : ''}
+                            {line.variantTitle ?? ''}
+                          </span>
+                          <h3>{line.productTitle}</h3>
+                          <strong>{formatPrice(line.unitPrice)}</strong>
+                          <span className="cart-line-total">{formatPrice(line.lineTotal)}</span>
+                          {outOfStock && (
+                            <p className="cart-stock-warning" role="alert">
+                              {fillTemplate(t.lineStockLeft, { count: line.inventoryQuantity ?? 0 })}
+                            </p>
+                          )}
+                          <div className="cart-line-actions">
+                            <QuantityStepper
+                              value={line.quantity}
+                              onChange={(quantity) => void cart.setQuantity(line.id, quantity)}
+                              max={line.inventoryQuantity != null ? Math.max(line.inventoryQuantity, 1) : 99}
+                              disabled={cart.isBusy}
+                              label={t.quantity}
+                              decreaseLabel={t.remove}
+                              increaseLabel={t.addToCart}
+                            />
+                            <button
+                              type="button"
+                              className="remove-item"
+                              onClick={() => setPendingRemoval(line.id)}
+                              aria-label={`${t.remove} ${line.productTitle}`}
+                            >
+                              <Trash2 size={13} aria-hidden="true" /> {t.remove}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+
+                <div className="cart-summary">
+                  <form
+                    className="voucher-form"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      cart.setVoucherCode(voucherInput)
+                      setVoucherInput('')
+                    }}
+                  >
+                    <label htmlFor="voucher-code">{t.voucherLabel}</label>
+                    <div>
+                      <input
+                        id="voucher-code"
+                        value={voucherInput}
+                        onChange={(event) => setVoucherInput(event.target.value)}
+                        placeholder={t.voucherPlaceholder}
+                        autoComplete="off"
+                        maxLength={60}
+                      />
+                      <button type="submit" aria-label={t.applyVoucher}>
+                        <Tag size={14} aria-hidden="true" /> {t.applyVoucher}
+                      </button>
+                    </div>
+                  </form>
+                  {cart.voucherCode && (
+                    <p className="voucher-pending">
+                      {fillTemplate(t.voucherPending, { code: cart.voucherCode })}{' '}
+                      <button type="button" onClick={() => cart.setVoucherCode('')}>
+                        {t.removeVoucher}
+                      </button>
+                    </p>
+                  )}
+
+                  <div>
+                    <span>{t.subtotal}</span>
+                    <strong>{formatPrice(cart.subtotal)}</strong>
+                  </div>
+                  {cart.discountTotal > 0 && (
+                    <div>
+                      <span>{t.discount}</span>
+                      <strong>-{formatPrice(cart.discountTotal)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span>{t.deliveryFee}</span>
+                    <strong>{t.deliveryToConfirm}</strong>
+                  </div>
+                  <div className="cart-summary-total">
+                    <span>{t.total}</span>
+                    <strong>{formatPrice(cart.total)}</strong>
+                  </div>
+                  <p>{cart.voucherHint}</p>
+                  <button
+                    className="checkout-button"
+                    type="button"
+                    disabled={cart.isBusy}
+                    onClick={() => cart.setView('checkout')}
+                  >
+                    {t.checkout} <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                  <button className="continue-shopping" type="button" onClick={close}>
+                    {t.continueShopping}
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {cart.view === 'checkout' && (
+          <CheckoutFlow
+            onCompleted={(order) => {
+              setCompleted(order)
+              cart.resetAfterOrder()
+            }}
+          />
+        )}
+
+        {cart.view === 'done' && completed && (
+          <OrderConfirmation
+            order={completed}
+            onClose={() => {
+              setCompleted(null)
+              close()
+            }}
+          />
+        )}
+
+        {cart.view === 'done' && !completed && (
+          <EmptyState
+            icon={<Check size={22} aria-hidden="true" />}
+            title={t.ordersEmpty}
+            text={t.ordersEmptyText}
+            actionLabel={t.ordersTitle}
+            onAction={() => {
+              close()
+              navigate('/orders')
+            }}
+          />
+        )}
+
+        <ConfirmDialog
+          open={Boolean(pendingRemoval)}
+          title={t.removeConfirmTitle}
+          text={t.removeConfirmText}
+          confirmLabel={t.remove}
+          cancelLabel={t.cancel}
+          onCancel={() => setPendingRemoval(null)}
+          onConfirm={() => {
+            const lineId = pendingRemoval
+            setPendingRemoval(null)
+            if (lineId) void cart.removeLine(lineId)
+          }}
+        />
+      </section>
+    </div>
+  )
+}

@@ -17,3 +17,7 @@ src.zip
 .vscode/
 .DS_Store
 Thumbs.db
+
+# generated test bundles
+scripts/.tmp/
+

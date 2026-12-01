@@ -1,0 +1,26 @@
+# Netlify build configuration for the MAXX Moto storefront (Vite + React SPA).
+# Without this file Netlify falls back to its defaults, which do not match this
+# project (dist/ publish dir) and do not rewrite deep links to index.html.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # tsc -b + vite 5 need Node 18+; pin a version so builds are reproducible.
+  NODE_VERSION = "20"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+# The storefront uses a pathname router (no router dependency): /products,
+# /product/:id, /finder, /orders, /orders/:id, /wishlist are handled in the app.
+# Netlify must serve index.html for those paths instead of returning 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Vite emits content-hashed assets, so they can be cached forever.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

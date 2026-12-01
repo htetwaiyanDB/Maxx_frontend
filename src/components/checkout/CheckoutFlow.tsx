@@ -1,0 +1,406 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, CreditCard, MapPin, Shield, Truck } from 'lucide-react'
+import { createMaxxOrder } from '../../lib/maxx-api'
+import { errorCode, describeError } from '../../lib/errors'
+import { fillTemplate } from '../../i18n'
+import { regionName, MYANMAR_REGIONS } from '../../data/myanmar'
+import { STORAGE_KEYS, readJson, writeJson } from '../../lib/storage'
+import type { DeliveryChoice, MaxxPublicOrder } from '../../types/maxx'
+import { useAuth } from '../../contexts/AuthContext'
+import { useCart } from '../../contexts/CartContext'
+import { useLanguage } from '../../contexts/LanguageContext'
+import { useOrders } from '../../contexts/OrdersContext'
+import { useToast } from '../../contexts/ToastContext'
+
+type Step = 'otp' | 'details' | 'review'
+
+type Profile = {
+  name: string
+  region: string
+  township: string
+  choice: DeliveryChoice
+  note: string
+}
+
+const EMPTY_PROFILE: Profile = { name: '', region: '', township: '', choice: 'direct_delivery', note: '' }
+
+const formatCountdown = (seconds: number) => {
+  const safe = Math.max(0, seconds)
+  const minutes = Math.floor(safe / 60)
+  return `${minutes}:${String(safe % 60).padStart(2, '0')}`
+}
+
+/** Checkout: phone OTP → minimal delivery details → review → MaxX order. */
+export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicOrder) => void }) {
+  const { t, language, formatPrice } = useLanguage()
+  const auth = useAuth()
+  const cart = useCart()
+  const orders = useOrders()
+  const { notify } = useToast()
+
+  const [step, setStep] = useState<Step>(() => (auth.isAuthenticated ? 'details' : 'otp'))
+  const [profile, setProfile] = useState<Profile>(() => ({
+    ...EMPTY_PROFILE,
+    ...readJson<Partial<Profile>>(STORAGE_KEYS.checkoutProfile, {}),
+  }))
+  const [phoneInput, setPhoneInput] = useState('')
+  const [code, setCode] = useState('')
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const idempotencyRef = useRef('')
+
+  useEffect(() => {
+    writeJson(STORAGE_KEYS.checkoutProfile, { ...profile, note: '' })
+  }, [profile])
+
+  const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch }))
+
+  const idempotencyKey = () => {
+    if (!idempotencyRef.current) {
+      const suffix = Math.random().toString(36).slice(2, 8)
+      idempotencyRef.current = `maxx-${(cart.cartId || 'cart').slice(-10)}-${Date.now().toString(36)}-${suffix}`
+    }
+    return idempotencyRef.current
+  }
+
+  const deliveryLabel = useMemo(() => {
+    if (profile.choice === 'bus_gate') return t.deliveryBusGate
+    if (profile.choice === 'direct_delivery') return t.deliveryDirect
+    return t.deliveryConsult
+  }, [profile.choice, t.deliveryBusGate, t.deliveryConsult, t.deliveryDirect])
+
+  const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError('')
+    if (!auth.challengeActive) {
+      await auth.sendCode(phoneInput)
+      return
+    }
+    const result = await auth.verifyCode(code)
+    if (result.ok) {
+      setCode('')
+      setStep('details')
+    }
+  }
+
+  const submitDetails = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError('')
+    if (!auth.verifiedPhone) {
+      setStep('otp')
+      setFormError(t.verifiedPhoneNote)
+      return
+    }
+    if (!profile.name.trim() || !profile.region.trim() || !profile.township.trim()) {
+      setFormError(t.requiredField)
+      return
+    }
+    setStep('review')
+  }
+
+  const placeOrder = async () => {
+    if (!auth.token || !auth.verifiedPhone) {
+      setStep('otp')
+      return
+    }
+    if (!cart.cartId) {
+      setFormError(t.cartStockError)
+      return
+    }
+    setIsSubmitting(true)
+    setFormError('')
+    try {
+      const check = await cart.revalidate()
+      if (!check.ok) {
+        setFormError(check.message)
+        return
+      }
+      const consultNote = profile.choice === 'consult' ? 'ပို့ဆောင်မှုနည်းလမ်းကို Viber မှ ဆိုင်နှင့် တိုင်ပင်ရန်' : ''
+      const note = [profile.note.trim(), consultNote].filter(Boolean).join(' | ')
+      const { order } = await createMaxxOrder(
+        {
+          cartId: cart.cartId,
+          idempotencyKey: idempotencyKey(),
+          customerName: profile.name.trim(),
+          phoneNumber: auth.verifiedPhone,
+          region: profile.region.trim(),
+          township: profile.township.trim(),
+          deliveryPreference: profile.choice === 'bus_gate' ? 'bus_gate' : 'direct_delivery',
+          voucherCode: cart.voucherCode || undefined,
+          note: note || undefined,
+        },
+        auth.token,
+      )
+      orders.saveOrder(order)
+      notify(t.doneThanks)
+      onCompleted(order)
+    } catch (caught) {
+      const failure = errorCode(caught)
+      if (failure === 'CUSTOMER_AUTH_REQUIRED' || failure === 'PHONE_VERIFICATION_REQUIRED') {
+        setStep('otp')
+      }
+      setFormError(describeError(caught, language, t.orderError))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="checkout-flow">
+      <ol className="checkout-steps" aria-label={t.checkoutTitle}>
+        <li className={step === 'otp' ? 'is-active' : auth.isAuthenticated ? 'is-done' : ''}>{t.stepOtp}</li>
+        <li className={step === 'details' ? 'is-active' : step === 'review' ? 'is-done' : ''}>{t.stepDetails}</li>
+        <li className={step === 'review' ? 'is-active' : ''}>{t.stepReview}</li>
+      </ol>
+
+      {step === 'otp' && (
+        <form className="checkout-form" onSubmit={submitOtp}>
+          <p className="checkout-intro">{t.otpIntro}</p>
+          {!auth.challengeActive ? (
+            <>
+              <label htmlFor="checkout-phone">{t.phoneLabel}</label>
+              <input
+                id="checkout-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder={t.phonePlaceholder}
+                value={phoneInput}
+                onChange={(event) => setPhoneInput(event.target.value)}
+                required
+              />
+              <p className="checkout-hint">
+                <Shield size={15} aria-hidden="true" /> {t.otpPrivacy}
+              </p>
+              {auth.error && (
+                <p className="checkout-error" role="alert">
+                  {auth.error}
+                </p>
+              )}
+              <button className="checkout-button" type="submit" disabled={auth.isBusy}>
+                {auth.isBusy ? t.waiting : t.sendCode} <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <p className="checkout-demo-note">{t.otpNote}</p>
+            </>
+          ) : (
+            <>
+              <label htmlFor="checkout-code">{t.otpCodeLabel}</label>
+              <input
+                id="checkout-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={10}
+                placeholder="123456"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+              />
+              <p className="checkout-hint">
+                <Shield size={15} aria-hidden="true" /> {t.otpSentTo} {auth.challengePhone}
+              </p>
+              <p className="checkout-hint">{fillTemplate(t.otpExpiresIn, { time: formatCountdown(auth.expiresIn) })}</p>
+              {auth.error && (
+                <p className="checkout-error" role="alert">
+                  {auth.error}
+                </p>
+              )}
+              <button className="checkout-button" type="submit" disabled={auth.isBusy}>
+                {auth.isBusy ? t.waiting : t.verifyCode} <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <button
+                className="continue-shopping"
+                type="button"
+                disabled={auth.resendIn > 0 || auth.isBusy}
+                onClick={() => void auth.sendCode(auth.challengePhone)}
+              >
+                {auth.resendIn > 0 ? `${t.resendIn} ${auth.resendIn}s` : t.resendCode}
+              </button>
+              <button
+                className="continue-shopping"
+                type="button"
+                onClick={() => {
+                  auth.changePhone()
+                  setCode('')
+                }}
+              >
+                {t.changePhone}
+              </button>
+            </>
+          )}
+        </form>
+      )}
+
+      {step === 'details' && (
+        <form className="checkout-form" onSubmit={submitDetails}>
+          <p className="checkout-intro">{t.detailsIntro}</p>
+
+          <label htmlFor="checkout-name">{t.nameLabel}</label>
+          <input
+            id="checkout-name"
+            autoComplete="name"
+            placeholder={t.namePlaceholder}
+            value={profile.name}
+            onChange={(event) => update({ name: event.target.value })}
+            maxLength={200}
+            required
+          />
+
+          <label htmlFor="checkout-verified-phone">{t.verifiedPhone}</label>
+          <input id="checkout-verified-phone" value={auth.verifiedPhone || '—'} readOnly />
+          <p className="checkout-hint">{t.verifiedPhoneNote}</p>
+          <button className="continue-shopping" type="button" onClick={() => setStep('otp')}>
+            {t.changePhone}
+          </button>
+
+          <label htmlFor="checkout-region">{t.regionLabel}</label>
+          <select
+            id="checkout-region"
+            value={profile.region}
+            onChange={(event) => update({ region: event.target.value })}
+            required
+          >
+            <option value="">{t.regionPlaceholder}</option>
+            {MYANMAR_REGIONS.map((region) => (
+              <option key={region.code} value={region.value}>
+                {region[language]}
+              </option>
+            ))}
+          </select>
+
+          <label htmlFor="checkout-township">{t.townshipLabel}</label>
+          <input
+            id="checkout-township"
+            autoComplete="address-level3"
+            placeholder={t.townshipPlaceholder}
+            value={profile.township}
+            onChange={(event) => update({ township: event.target.value })}
+            maxLength={120}
+            required
+          />
+          <p className="checkout-hint">{t.townshipHint}</p>
+
+          <fieldset className="checkout-options">
+            <legend>{t.deliveryTitle}</legend>
+            {[
+              { id: 'direct_delivery' as const, label: t.deliveryDirect, text: t.deliveryDirectText, Icon: Truck },
+              { id: 'bus_gate' as const, label: t.deliveryBusGate, text: t.deliveryBusGateText, Icon: MapPin },
+              { id: 'consult' as const, label: t.deliveryConsult, text: t.deliveryConsultText, Icon: CreditCard },
+            ].map((option) => (
+              <label key={option.id} className={profile.choice === option.id ? 'is-selected' : ''}>
+                <input
+                  type="radio"
+                  name="delivery-choice"
+                  value={option.id}
+                  checked={profile.choice === option.id}
+                  onChange={() => update({ choice: option.id })}
+                />
+                <span className="checkout-option-name">
+                  <option.Icon size={16} aria-hidden="true" /> {option.label}
+                </span>
+                <small className="checkout-option-note">{option.text}</small>
+              </label>
+            ))}
+          </fieldset>
+          <p className="checkout-hint">{t.deliveryDetailsNote}</p>
+
+          <label htmlFor="checkout-note">{t.noteLabel}</label>
+          <textarea
+            id="checkout-note"
+            rows={2}
+            maxLength={500}
+            placeholder={t.notePlaceholder}
+            value={profile.note}
+            onChange={(event) => update({ note: event.target.value })}
+          />
+
+          {formError && (
+            <p className="checkout-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button className="checkout-button" type="submit">
+            {t.continueToReview} <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </form>
+      )}
+
+      {step === 'review' && (
+        <div className="checkout-form">
+          <p className="checkout-intro">{t.reviewIntro}</p>
+
+          <div className="review-card">
+            <h4>{t.reviewCustomer}</h4>
+            <p>{profile.name}</p>
+            <p>{auth.verifiedPhone}</p>
+          </div>
+
+          <div className="review-card">
+            <h4>{t.reviewDelivery}</h4>
+            <p>
+              {regionName(profile.region, language)} · {profile.township}
+            </p>
+            <p>{deliveryLabel}</p>
+            {profile.note.trim() && <p>{profile.note.trim()}</p>}
+          </div>
+
+          <div className="review-card">
+            <h4>{t.reviewItems}</h4>
+            <ul className="review-lines">
+              {cart.lines.map((line) => (
+                <li key={line.id}>
+                  <span>
+                    {line.productTitle} × {line.quantity}
+                  </span>
+                  <strong>{formatPrice(line.lineTotal)}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="checkout-totals">
+            <div>
+              <span>{t.subtotal}</span>
+              <strong>{formatPrice(cart.subtotal)}</strong>
+            </div>
+            {cart.discountTotal > 0 && (
+              <div>
+                <span>{t.discount}</span>
+                <strong>-{formatPrice(cart.discountTotal)}</strong>
+              </div>
+            )}
+            <div>
+              <span>{t.deliveryFee}</span>
+              <strong>{t.deliveryToConfirm}</strong>
+            </div>
+            <div className="checkout-totals-grand">
+              <span>{t.total}</span>
+              <strong>{formatPrice(cart.total)}</strong>
+            </div>
+          </div>
+
+          {cart.voucherCode ? (
+            <p className="checkout-hint">{fillTemplate(t.voucherPending, { code: cart.voucherCode })}</p>
+          ) : (
+            <p className="checkout-hint">{t.voucherHint}</p>
+          )}
+          <p className="checkout-hint">{t.reviewStatement}</p>
+
+          {formError && (
+            <p className="checkout-error" role="alert">
+              {formError}
+            </p>
+          )}
+
+          <button className="checkout-button" type="button" onClick={() => void placeOrder()} disabled={isSubmitting}>
+            {isSubmitting ? t.placingOrder : t.placeOrder} <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          <button className="continue-shopping" type="button" disabled={isSubmitting} onClick={() => setStep('details')}>
+            {t.back}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

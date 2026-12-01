@@ -26,6 +26,7 @@ Create a `.env` file in the project root (it is git-ignored):
 | --- | --- |
 | `VITE_MEDUSA_BACKEND_URL` | Base URL of the Medusa backend, no trailing slash (e.g. `http://localhost:9000`) |
 | `VITE_MEDUSA_PUBLISHABLE_KEY` | Publishable API key from Medusa Admin → Settings → Publishable API keys |
+| `VITE_SUPPORT_PHONE` | Optional. Storefront hotline / Viber number in E.164, defaults to `+959974880709` |
 
 ## Scripts
 
@@ -34,23 +35,113 @@ Create a `.env` file in the project root (it is git-ignored):
 | `npm run dev` | Start the Vite dev server with HMR |
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
 | `npm run preview` | Preview the production build locally |
+| `npm run test:logic` | Pure-logic tests (product mapping, routing, phone normalisation, MMK formatting, error codes) |
+| `npm run test:render` | Renders every route through `react-dom/server` with stubbed globals to catch render crashes |
+
+The two test scripts bundle the real source with the `esbuild` that ships with Vite — no extra dependency is installed.
+
+## Routes (pathname router, no router dependency)
+
+| Path | Screen |
+| --- | --- |
+| `/` | Home: hero, categories, promotions, popular/featured products, finder shortcut, support |
+| `/products?q=&category=` | Catalog with search, filters and sorting |
+| `/product/:id` | Product detail: gallery, SKU, options, stock, quantity pricing, wishlist |
+| `/finder` | Motorcycle finder (brand → compatible products) |
+| `/orders`, `/orders/:id` | Orders placed on this device, status timeline, reorder, after-sales |
+| `/wishlist` | Device-local wishlist |
+
+Because the storefront uses pathname routing, the production host must rewrite unknown
+paths to `index.html` (Vite dev and `npm run preview` already do this, and `/products`
+needed the same rewrite before this change).
 
 ## Project structure
 
 ```
 src/
-  App.tsx              # storefront UI: home, categories, product grid, cart drawer, checkout & sign-in
-  main.tsx             # React entry point
-  i18n.ts              # Burmese/English UI strings (my / en)
-  data/products.ts     # static product catalogue and price formatting
-  lib/maxx-api.ts      # Medusa store API client (regions, carts, shipping, payments, auth, OTP)
-  styles.css           # Tailwind layers + global styles
-  locale.css           # typography for Burmese text (Noto Sans Myanmar)
-  checkout.css         # checkout-specific styles
-index.html             # HTML shell, fonts, meta tags
+  App.tsx                 # providers + layout shell + route switch
+  main.tsx                # React entry point
+  i18n.ts                 # Burmese/English copy, status labels, template helper
+  app.css                 # styles added for catalog, product, orders, dialogs
+  components/
+    common/               # loading/empty/error states, quantity stepper, confirm dialog
+    layout/               # utility bar, header, footer, mobile help
+    product/              # product card + grid
+    cart/                 # cart drawer (cart → checkout → confirmation)
+    checkout/             # checkout flow (OTP → details → review) and order confirmation
+  contexts/               # language, toast, wishlist, device orders, cart, auth
+  features/orders/        # after-sales form
+  hooks/                  # catalog/categories hooks, debounce
+  lib/                    # maxx-api, catalog cache, router, storage, errors, formatting
+  pages/                  # home, catalog, product, finder, orders, wishlist
+  types/maxx.ts           # API + view-model types mirrored from the backend
+  data/myanmar.ts         # region/state reference list
+  styles.css              # Tailwind layers + global styles (existing design system)
+  locale.css              # typography for Burmese text (Noto Sans Myanmar)
+  checkout.css            # cart/checkout styles (existing design system)
+index.html                # HTML shell, fonts, meta tags
+scripts/                  # smoke harnesses used by npm run test:logic / test:render
 ```
+
+## Backend expectations
+
+The storefront calls the Medusa store API plus the MaxX custom routes:
+
+- `POST /store/maxx/auth/otp/send`, `POST /store/maxx/auth/otp/verify` (phone OTP, guest-cart merge)
+- `POST /store/maxx/checkout` (MaxX order creation, requires a verified customer token and `x-idempotency-key`)
+- `GET /store/maxx/brands`, `GET /store/maxx/compatibility`, `GET /store/maxx/pricing`
+- `GET /store/orders/:id/viber-handoff`, `POST /store/orders/:id/cancel`, `POST /store/orders/:id/after-sales`
+
+Known missing backend endpoints (order history, single order read, motorcycle models,
+voucher preview, tier listing, township data, wishlist, profile update, refunds) are
+listed with expected contracts in `API_INTEGRATION_GAP_REPORT.md` and
+`BACKEND_CHANGES_REQUIRED.md`. Nothing is faked in the UI.
+
+## Deploying to Netlify
+
+The site is built from the GitHub repo (`htetwaiyanDB/Maxx_frontend`, branch `main`),
+so **only pushed commits are deployed** — uncommitted local changes never reach Netlify.
+
+- Live site: <https://motorcycledemo.netlify.app> (spelling: motor**cycle**demo)
+- `netlify.toml` at the repo root defines `command = "npm run build"`,
+  `publish = "dist"`, Node 20, the SPA rewrite to `/index.html` and asset caching.
+  If you ever set these manually in the Netlify UI instead, they must match.
+
+### Environment variables (Netlify UI → Site configuration → Environment variables)
+
+`.env` is git-ignored, so nothing is inherited from the local machine. Set:
+
+| Variable | Notes |
+| --- | --- |
+| `VITE_MEDUSA_BACKEND_URL` | **Public https URL** of the deployed Medusa backend. Do not ship `http://localhost:9000` — a browser will block it as mixed content and the storefront will show empty/error states. |
+| `VITE_MEDUSA_PUBLISHABLE_KEY` | Publishable key of the deployed backend |
+| `VITE_SUPPORT_PHONE` | Optional, `+959…` format |
+
+Vite inlines `VITE_*` values at build time, so change a variable → trigger a new deploy.
+
+The backend must send CORS headers allowing the Netlify origin
+(`https://motorcycledemo.netlify.app`) for `x-publishable-api-key` and `Authorization`.
+
+### Troubleshooting "This site can't be reached / ERR_CONNECTION_CLOSED"
+
+`*.netlify.app` resolves to Netlify's CDN for *any* subdomain, so DNS never reveals the
+problem. Netlify answers plain HTTP with the truth:
+
+```powershell
+curl.exe -sS -o NUL -w "%{http_code}`n" http://motorcycledemo.netlify.app   # 301 -> site exists
+curl.exe -sS -o NUL -w "%{http_code}`n" http://motocycledemo.netlify.app    # 404 -> no such site
+```
+
+A `404` from `Server: Netlify` means the subdomain is not assigned to a site; browsers then
+fail the TLS handshake and report `ERR_CONNECTION_CLOSED` instead of a Netlify 404 page.
+Check the exact name under Netlify → Site configuration → Domain management, and use plain
+HTTP to test a hostname when HTTPS misbehaves.
 
 ## Notes
 
-- `node_modules/`, `dist/`, build caches and `.env` are git-ignored; `.env.example` is the committed template.
+- `node_modules/`, `dist/`, build caches, `scripts/.tmp/` and `.env` are git-ignored; `.env.example` is the committed template.
 - `src.zip` is a local archive of `src/` and is not tracked.
+- Language choice, the guest cart id, wishlist, checkout defaults, voucher code and the
+  orders placed on the device are stored in `localStorage`. No phone number, OTP code or
+  credential is stored there beyond the existing customer session token.
+

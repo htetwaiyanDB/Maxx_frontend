@@ -1,0 +1,367 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  addCartLineItem,
+  createCart,
+  deleteCartLineItem,
+  getAuthToken,
+  getCart,
+  updateCartLineItem,
+  type MaxxCart,
+} from '../lib/maxx-api'
+import { fetchCatalog, getRegion } from '../lib/catalog'
+import { describeError } from '../lib/errors'
+import { STORAGE_KEYS, readText, removeKey, writeText } from '../lib/storage'
+import type { CartLineView } from '../types/maxx'
+import { useLanguage } from './LanguageContext'
+import { useToast } from './ToastContext'
+
+export type CartView = 'cart' | 'checkout' | 'done'
+
+type CartContextValue = {
+  cartId: string
+  cart: MaxxCart | null
+  lines: CartLineView[]
+  itemCount: number
+  subtotal: number
+  discountTotal: number
+  total: number
+  currencyCode: string
+  isLoading: boolean
+  isBusy: boolean
+  error: string
+  voucherCode: string
+  voucherHint: string
+  setVoucherCode: (code: string) => void
+  addItem: (input: { variantId: string; quantity?: number }) => Promise<void>
+  setQuantity: (lineId: string, quantity: number) => Promise<void>
+  removeLine: (lineId: string) => Promise<void>
+  refresh: () => Promise<void>
+  revalidate: () => Promise<{ ok: boolean; message: string }>
+  resetAfterOrder: () => void
+  view: CartView
+  setView: (view: CartView) => void
+  isOpen: boolean
+  openCart: (view?: CartView) => void
+  closeCart: () => void
+}
+
+const CartContext = createContext<CartContextValue | null>(null)
+
+type LineFacts = { sku: string | null; inventory: number | null; handle: string | null }
+
+const token = () => getAuthToken() ?? undefined
+
+/** Guest cart backed by Medusa; only the cart id is persisted (never a token). */
+export function CartProvider({ children }: { children: ReactNode }) {
+  const { language, t } = useLanguage()
+  const { notify } = useToast()
+  const [cartId, setCartId] = useState<string>(() => readText(STORAGE_KEYS.cartId))
+  const cartIdRef = useRef(cartId)
+  const [cart, setCart] = useState<MaxxCart | null>(null)
+  const [facts, setFacts] = useState<Record<string, LineFacts>>({})
+  const [isLoading, setIsLoading] = useState(true)
+  const [isBusy, setIsBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [voucherCode, setVoucherCodeState] = useState(() => readText(STORAGE_KEYS.voucher))
+  const [view, setView] = useState<CartView>('cart')
+  const [isOpen, setIsOpen] = useState(false)
+  const chain = useRef<Promise<void>>(Promise.resolve())
+
+  const rememberCart = useCallback((id: string) => {
+    cartIdRef.current = id
+    setCartId(id)
+    writeText(STORAGE_KEYS.cartId, id)
+  }, [])
+
+  const forgetCart = useCallback(() => {
+    cartIdRef.current = ''
+    setCartId('')
+    setCart(null)
+    removeKey(STORAGE_KEYS.cartId)
+  }, [])
+
+  /** Loads SKU/stock for the cart lines from the shared catalog cache. */
+  const loadLineFacts = useCallback(async () => {
+    try {
+      const { products } = await fetchCatalog()
+      const next: Record<string, LineFacts> = {}
+      for (const product of products) {
+        for (const variant of product.variants) {
+          next[variant.id] = {
+            sku: variant.sku,
+            inventory: variant.inventoryQuantity,
+            handle: product.handle,
+          }
+        }
+      }
+      setFacts(next)
+    } catch {
+      // Enrichment is optional: the cart still works without SKU/stock hints.
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const load = async () => {
+      void loadLineFacts()
+      if (!cartIdRef.current) {
+        setIsLoading(false)
+        return
+      }
+      try {
+        const fresh = await getCart(cartIdRef.current, token())
+        if (cancelled) return
+        if (fresh.completed_at) forgetCart()
+        else setCart(fresh)
+      } catch {
+        // A missing/expired cart is dropped so the next add creates a new one.
+        if (!cancelled) forgetCart()
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [forgetCart, loadLineFacts])
+
+  const ensureCart = useCallback(async (): Promise<string> => {
+    if (cartIdRef.current) {
+      try {
+        const existing = await getCart(cartIdRef.current, token())
+        if (!existing.completed_at) return cartIdRef.current
+      } catch {
+        forgetCart()
+      }
+    }
+    const region = await getRegion()
+    const created = await createCart(region.id, token())
+    rememberCart(created.id)
+    setCart(created)
+    return created.id
+  }, [forgetCart, rememberCart])
+
+  const enqueue = useCallback((task: () => Promise<void>): Promise<void> => {
+    const next = chain.current.then(task, task)
+    chain.current = next.catch(() => undefined)
+    return next
+  }, [])
+
+  const run = useCallback(
+    async (task: () => Promise<void>) => {
+      setIsBusy(true)
+      setError('')
+      await enqueue(async () => {
+        try {
+          await task()
+        } catch (caught) {
+          const message = describeError(caught, language, t.genericError)
+          setError(message)
+          notify(message, 'error')
+        }
+      })
+      setIsBusy(false)
+    },
+    [enqueue, language, notify, t.genericError],
+  )
+
+  const addItem = useCallback(
+    async (input: { variantId: string; quantity?: number }) => {
+      const quantity = Math.max(1, Math.floor(input.quantity ?? 1))
+      await run(async () => {
+        const id = await ensureCart()
+        const next = await addCartLineItem(id, input.variantId, quantity, token())
+        setCart(next)
+        notify(t.addedToCart)
+      })
+    },
+    [ensureCart, notify, run, t.addedToCart],
+  )
+
+  const setQuantity = useCallback(
+    async (lineId: string, quantity: number) => {
+      await run(async () => {
+        const id = cartIdRef.current
+        if (!id) return
+        if (quantity <= 0) {
+          await deleteCartLineItem(id, lineId, token())
+          setCart(await getCart(id, token()))
+          return
+        }
+        const next = await updateCartLineItem(id, lineId, quantity, token())
+        setCart(next)
+      })
+    },
+    [run],
+  )
+
+  const removeLine = useCallback(
+    async (lineId: string) => {
+      await run(async () => {
+        const id = cartIdRef.current
+        if (!id) return
+        await deleteCartLineItem(id, lineId, token())
+        setCart(await getCart(id, token()))
+      })
+    },
+    [run],
+  )
+
+  const refresh = useCallback(async () => {
+    const id = cartIdRef.current
+    if (!id) return
+    try {
+      setCart(await getCart(id, token()))
+    } catch {
+      forgetCart()
+    }
+  }, [forgetCart])
+
+  const lines = useMemo<CartLineView[]>(() => {
+    return (cart?.items ?? []).map((item) => {
+      const extra = item.variant_id ? facts[item.variant_id] : undefined
+      const quantity = Number(item.quantity)
+      const unitPrice = Number(item.unit_price)
+      return {
+        id: item.id,
+        variantId: item.variant_id ?? null,
+        productId: item.product_id ?? null,
+        title: item.title ?? '',
+        productTitle: item.product_title ?? item.title ?? '',
+        variantTitle: item.variant_title ?? null,
+        sku: extra?.sku ?? null,
+        thumbnail: item.thumbnail ?? null,
+        handle: extra?.handle ?? item.product_handle ?? null,
+        quantity,
+        unitPrice,
+        lineTotal: Number(item.total ?? unitPrice * quantity),
+        inventoryQuantity: extra?.inventory ?? null,
+      }
+    })
+  }, [cart, facts])
+
+  const itemCount = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines])
+
+  const subtotal = useMemo(() => {
+    const fromCart = cart?.item_subtotal ?? cart?.subtotal
+    if (fromCart != null) return Number(fromCart)
+    return lines.reduce((sum, line) => sum + line.lineTotal, 0)
+  }, [cart, lines])
+
+  const discountTotal = Number(cart?.discount_total ?? 0)
+  const total = Number(cart?.total ?? Math.max(subtotal - discountTotal, 0))
+
+  /** Re-checks the cart against the server and catalog stock before checkout. */
+  const revalidate = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    const id = cartIdRef.current
+    if (!id) return { ok: false, message: t.cartEmptyText }
+    try {
+      const fresh = await getCart(id, token())
+      setCart(fresh)
+      if (fresh.completed_at) {
+        forgetCart()
+        return { ok: false, message: t.cartStockError }
+      }
+      const freshLines = fresh.items ?? []
+      if (!freshLines.length) return { ok: false, message: t.cartEmptyText }
+      const overStock = freshLines.find((item) => {
+        const extra = item.variant_id ? facts[item.variant_id] : undefined
+        return extra?.inventory != null && Number(item.quantity) > extra.inventory
+      })
+      return overStock ? { ok: false, message: t.stockWarning } : { ok: true, message: '' }
+    } catch (caught) {
+      return { ok: false, message: describeError(caught, language, t.genericError) }
+    }
+  }, [facts, forgetCart, language, t])
+
+  const setVoucherCode = useCallback((code: string) => {
+    const cleaned = code.trim().toUpperCase().slice(0, 60)
+    setVoucherCodeState(cleaned)
+    writeText(STORAGE_KEYS.voucher, cleaned)
+  }, [])
+
+  /** After an order the cart must not be reused: the backend stamped it with the order id. */
+  const resetAfterOrder = useCallback(() => {
+    forgetCart()
+    setVoucherCode('')
+    setView('done')
+  }, [forgetCart, setVoucherCode])
+
+  const value = useMemo<CartContextValue>(
+    () => ({
+      cartId,
+      cart,
+      lines,
+      itemCount,
+      subtotal,
+      discountTotal,
+      total,
+      currencyCode: cart?.currency_code ?? 'mmk',
+      isLoading,
+      isBusy,
+      error,
+      voucherCode,
+      voucherHint: t.voucherHint,
+      setVoucherCode,
+      addItem,
+      setQuantity,
+      removeLine,
+      refresh,
+      revalidate,
+      resetAfterOrder,
+      view,
+      setView,
+      isOpen,
+      openCart: (nextView: CartView = 'cart') => {
+        setView(nextView)
+        setIsOpen(true)
+      },
+      closeCart: () => {
+        setIsOpen(false)
+        setView('cart')
+      },
+    }),
+    [
+      addItem,
+      cart,
+      cartId,
+      discountTotal,
+      error,
+      isLoading,
+      isBusy,
+      isOpen,
+      itemCount,
+      lines,
+      refresh,
+      removeLine,
+      resetAfterOrder,
+      setQuantity,
+      setVoucherCode,
+      subtotal,
+      t.voucherHint,
+      total,
+      view,
+      voucherCode,
+    ],
+  )
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
+}
+
+export function useCart(): CartContextValue {
+  const context = useContext(CartContext)
+  if (!context) throw new Error('useCart must be used inside CartProvider')
+  return context
+}
