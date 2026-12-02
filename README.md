@@ -86,9 +86,12 @@ index.html                # HTML shell, fonts, meta tags
 scripts/                  # smoke harnesses used by npm run test:logic / test:render
 Dockerfile                # multi-stage build: node:22 build stage -> nginx:1.27 runtime
 docker-compose.yml        # run config: CPU/RAM limits, read-only rootfs, tmpfs, log rotation
+docker-compose.prod.yml   # same, but bound to 127.0.0.1:8080 (TLS terminated by the host nginx)
 docker/nginx.conf         # memory-tuned nginx main config (1 worker, gzip, no disk cache)
 docker/default.conf       # :8080 server, SPA fallback, cache headers, /healthz
 docker/deploy.sh          # build + restart + prune old images / BuildKit cache
+docker/ecom.winterarc.asia.conf  # host nginx site: proxy 127.0.0.1:8080, certbot webroot
+docker/install-server.sh  # install that site + obtain/renew the Let's Encrypt cert
 ```
 
 ## Backend expectations
@@ -197,6 +200,38 @@ docker system df
 `docker image prune -f` only removes *dangling* (untagged) images, so the previous
 build of this project disappears while tagged images stay. Add `docker builder prune -a -f`
 when the build cache itself has to go.
+
+### Production deployment on `ecom.winterarc.asia`
+
+The live storefront runs on the same host as the Medusa backend (`8.219.125.0`,
+`/srv/maxx-frontend`). Ports 80/443 there already belong to the system nginx, so
+the container is published on loopback only and nginx terminates TLS:
+
+```
+browser --https--> host nginx (ecom.winterarc.asia, Let's Encrypt)
+                  --http--> 127.0.0.1:8080 (maxx-storefront container)
+```
+
+```bash
+# on the server, as root
+cd /srv/maxx-frontend
+docker compose -f docker-compose.prod.yml up -d --build   # rebuild + (re)start
+./docker/install-server.sh                                # nginx site + certificate
+docker compose -f docker-compose.prod.yml logs -f web     # access log
+```
+
+`./docker/install-server.sh` is idempotent: it installs
+`docker/ecom.winterarc.asia.conf`, reloads nginx, and only calls `certbot` when
+`/etc/letsencrypt/live/ecom.winterarc.asia` does not exist yet. Renewal needs no
+extra work — the host's `certbot.timer` renews every certificate twice a day and
+reloads nginx afterwards.
+
+Prerequisites outside this repo:
+
+- DNS: `A ecom -> 8.219.125.0` at Cloudflare (DNS-only for the first issuance).
+- The backend already allows the origin (`STORE_CORS=/.+/` on the test server).
+- Ports 80/443 open in the cloud security group (they already are for
+  `apimedusa.winterarc.asia`).
 
 ### Backend CORS for the container
 
