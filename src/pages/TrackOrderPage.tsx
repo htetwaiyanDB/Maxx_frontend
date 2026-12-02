@@ -5,12 +5,7 @@ import { describeError, errorCode } from '../lib/errors'
 import { formatDate } from '../lib/format'
 import { navigate } from '../lib/router'
 import { supportTelLink, supportViberLink } from '../lib/support'
-import {
-  deliveryStatusLabels,
-  fillTemplate,
-  orderStatusLabels,
-  paymentStatusLabels,
-} from '../i18n'
+import { fillTemplate } from '../i18n'
 import { regionName } from '../data/myanmar'
 import { trackedOrderToView } from '../lib/order-view'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -184,25 +179,6 @@ export function TrackOrderPage() {
               {formatPrice(order.total_amount ?? order.total_mmk)}
             </strong>
           </header>
-
-          <div className="order-statuses">
-            <div>
-              <span>{t.orderStatusLabel}</span>
-              <strong>{orderStatusLabels[language][order.order_status] ?? order.order_status}</strong>
-            </div>
-            <div>
-              <span>{t.paymentStatusLabel}</span>
-              <strong>
-                {paymentStatusLabels[language][order.payment_status] ?? order.payment_status}
-              </strong>
-            </div>
-            <div>
-              <span>{t.deliveryStatusLabel}</span>
-              <strong>
-                {deliveryStatusLabels[language][order.delivery_status] ?? order.delivery_status}
-              </strong>
-            </div>
-          </div>
 
           <OrderTimeline
             events={order.timeline}

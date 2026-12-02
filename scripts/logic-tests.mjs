@@ -206,6 +206,59 @@ check('labels every timeline stage in Burmese and English', () => {
   equal(lib.timelineStageLabel('unknown_stage', 'en'), 'unknown_stage', 'unknown stage falls through')
 })
 
+check('collapses the internal stages into four customer stages', () => {
+  equal(lib.customerStageOf('payment_confirmed'), 'processing', 'verified payment is processing')
+  equal(lib.customerStageOf('handed_to_transport'), 'shipping', 'gate hand-off is shipping')
+  equal(lib.customerStageOf('cancelled'), null, 'cancelled has no stage')
+
+  const placed = lib.customerProgress([], 'waiting_for_payment')
+  equal(placed.stages, ['placed', 'processing', 'shipping', 'completed'], 'exactly four stages')
+  equal(placed.activeIndex, 0, 'awaiting payment is still stage one')
+  equal(placed.cancelled, false, 'not cancelled')
+
+  const packing = lib.customerProgress([], 'ready_for_dispatch')
+  equal(packing.current, 'processing', 'packed is processing')
+  equal([...packing.reached], ['placed', 'processing'], 'earlier stages are implied')
+
+  const shipped = lib.customerProgress([], 'handed_to_transport')
+  equal(shipped.current, 'shipping', 'in transit is shipping')
+
+  const events = [
+    { stage: 'order_received', action: 'order.created', occurred_at: null, note: null },
+    { stage: 'payment_checking', action: 'payment.check', occurred_at: null, note: null },
+    { stage: 'payment_confirmed', action: 'payment.confirmed', occurred_at: null, note: null },
+    { stage: 'handed_to_transport', action: 'dispatch.handed', occurred_at: null, note: null },
+  ]
+  const audited = lib.customerProgress(events, 'order_received')
+  equal(audited.activeIndex, 2, 'audit rows win over the fallback')
+  equal([...audited.reached], ['placed', 'processing', 'shipping'], 'reached stages')
+
+  const cancelled = lib.customerProgress(
+    [
+      { stage: 'order_received', action: 'order.created', occurred_at: null, note: null },
+      { stage: 'preparing', action: 'order.packing', occurred_at: null, note: null },
+      { stage: 'cancelled', action: 'order.cancelled', occurred_at: null, note: 'Changed mind' },
+    ],
+    'cancelled',
+  )
+  equal(cancelled.cancelled, true, 'cancelled flag')
+  equal(cancelled.activeIndex, 1, 'stops at the last reached stage')
+  assert(![...cancelled.reached].includes('shipping'), 'later stages are never marked done')
+
+  const deviceCancelled = lib.customerProgress([], 'cancelled')
+  equal(deviceCancelled.activeIndex, 0, 'a cancelled device order still shows stage one')
+  equal(deviceCancelled.cancelled, true, 'cancelled device order')
+})
+
+check('labels the four customer stages in Burmese and English', () => {
+  for (const stage of ['placed', 'processing', 'shipping', 'completed']) {
+    assert(/[\u1000-\u109F]/.test(lib.customerStageLabels.my[stage]), `Burmese label for ${stage}`)
+    assert(lib.customerStageLabels.en[stage].length > 0, `English label for ${stage}`)
+  }
+  equal(lib.customerStageLabels.my.completed, 'ပြီးစီးပါပြီ', 'completed label')
+  equal(lib.customerStageLabels.en.shipping, 'Out for delivery', 'shipping label')
+})
+
 check('only links an http(s) consignment receipt', () => {
   equal(
     lib.receiptUrl({ consignment_receipt_image_url: 'https://cdn.example/r.jpg' }),

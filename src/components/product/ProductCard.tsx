@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react'
-import { ArrowLeft, ArrowRight, Heart, ImageOff, Plus } from 'lucide-react'
+import { Heart, ImageOff, Plus } from 'lucide-react'
 import { categoryLabel } from '../../i18n'
 import { interceptNavigation, navigate } from '../../lib/router'
 import type { ProductView } from '../../types/maxx'
@@ -10,14 +10,22 @@ import { useWishlist } from '../../contexts/WishlistContext'
 
 type ProductCardProps = { product: ProductView; index?: number }
 
+/**
+ * One card, one action.
+ *
+ * The frame is a fixed square so a grid keeps its rhythm whatever the photo
+ * ratio; the title clamps to two lines; the price is the MMK figure; and the
+ * only button that is not an icon is "add to cart". The photo carousel that
+ * used to live on the card is gone — the product page owns gallery duty.
+ */
 export function ProductCard({ product, index = 0 }: ProductCardProps) {
   const { t, language, formatPrice } = useLanguage()
   const { addItem, isBusy } = useCart()
   const wishlist = useWishlist()
   const { notify } = useToast()
-  const [imageIndex, setImageIndex] = useState(0)
+  const [imageBroken, setImageBroken] = useState(false)
 
-  const images = product.images.slice(0, 4)
+  const image = product.images[0]
   const href = `/product/${product.id}`
   const variant = product.variants[0]
   const saved = wishlist.has(product.id)
@@ -25,6 +33,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
     product.originalPrice && product.price > 0
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
       : 0
+  const badge = !product.inStock ? t.outOfStock : discountPercent > 0 ? `-${discountPercent}%` : ''
 
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!interceptNavigation(event)) return
@@ -39,17 +48,15 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
 
   return (
     <article className="product-card" style={{ animationDelay: `${index * 45}ms` }}>
-      <div className="product-image-wrap">
+      <div className="product-media">
         <a href={href} onClick={open} className="product-image-link" aria-label={product.title}>
-          {images.length ? (
+          {image && !imageBroken ? (
             <img
-              src={images[imageIndex] ?? images[0]}
+              src={image}
               alt={product.title}
               loading="lazy"
               decoding="async"
-              onError={(event) => {
-                event.currentTarget.style.visibility = 'hidden'
-              }}
+              onError={() => setImageBroken(true)}
             />
           ) : (
             <span className="product-image-fallback">
@@ -57,35 +64,9 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
             </span>
           )}
         </a>
-        {images.length > 1 && (
-          <>
-            <button
-              className="product-image-arrow prev"
-              type="button"
-              aria-label={t.back}
-              onClick={() => setImageIndex((current) => (current - 1 + images.length) % images.length)}
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-            </button>
-            <button
-              className="product-image-arrow next"
-              type="button"
-              aria-label={t.viewAll}
-              onClick={() => setImageIndex((current) => (current + 1) % images.length)}
-            >
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          </>
-        )}
-        <span className={`product-tag ${product.inStock ? '' : 'sold-out'}`}>
-          {!product.inStock
-            ? t.outOfStock
-            : discountPercent > 0
-              ? `-${discountPercent}%`
-              : product.isBestSeller
-                ? t.bestSellers
-                : categoryLabel(product.categoryName, language)}
-        </span>
+
+        {badge && <span className={`product-tag${product.inStock ? '' : ' sold-out'}`}>{badge}</span>}
+
         <button
           type="button"
           className={saved ? 'product-wish is-saved' : 'product-wish'}
@@ -98,39 +79,38 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         >
           <Heart size={15} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
         </button>
-        <button
-          className="quick-add"
-          type="button"
-          aria-label={`${product.title} — ${t.addToCart}`}
-          disabled={!product.inStock || isBusy}
-          onClick={() => void add()}
-        >
-          <Plus size={18} aria-hidden="true" />
-        </button>
-        {images.length > 1 && (
-          <span className="image-index">
-            {imageIndex + 1} / {images.length}
-          </span>
-        )}
       </div>
+
       <div className="product-info">
         <span className="product-brand">
-          {product.brand} <span>·</span> {categoryLabel(product.categoryName, language)}
+          {product.brand && (
+            <>
+              {product.brand} <span>·</span>{' '}
+            </>
+          )}
+          {categoryLabel(product.categoryName, language)}
         </span>
         <h3>
           <a href={href} onClick={open}>
             {product.title}
           </a>
         </h3>
-        <div className="product-bottom">
+        <div className="product-price">
           <strong>{formatPrice(product.price)}</strong>
           {product.originalPrice && (
             <s className="product-original-price">{formatPrice(product.originalPrice)}</s>
           )}
-          <button type="button" aria-label={`${product.title} — ${t.addToCart}`} disabled={!product.inStock || isBusy} onClick={() => void add()}>
-            <Plus size={15} aria-hidden="true" />
-          </button>
         </div>
+        <button
+          className="product-add"
+          type="button"
+          aria-label={`${product.title} — ${t.addToCart}`}
+          disabled={!product.inStock || isBusy}
+          onClick={() => void add()}
+        >
+          <Plus size={15} aria-hidden="true" />
+          <span>{product.inStock ? t.addToCart : t.outOfStock}</span>
+        </button>
       </div>
     </article>
   )

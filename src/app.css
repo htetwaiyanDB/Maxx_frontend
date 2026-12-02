@@ -968,76 +968,6 @@
   font-size: 22px;
   letter-spacing: -0.03em;
 }
-.order-statuses {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.order-statuses > div {
-  display: grid;
-  gap: 3px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.order-statuses span {
-  color: #8c94a0;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.order-statuses strong {
-  font-size: 12px;
-}
-.order-timeline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  list-style: none;
-  margin: 0 0 18px;
-  padding: 0;
-}
-.order-timeline li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: #8c94a0;
-  font-size: 10px;
-  font-weight: 600;
-}
-.order-timeline li span {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #eef0f3;
-  color: #6c7583;
-  font-size: 9px;
-}
-.order-timeline li.is-done {
-  border-color: #bfe6d0;
-  color: #1c8b5b;
-}
-.order-timeline li.is-done span {
-  background: #1c8b5b;
-  color: #fff;
-}
-.order-timeline li.is-active {
-  border-color: var(--blue);
-  background: #fff5f5;
-  color: var(--blue);
-}
-.order-timeline li.is-active span {
-  background: var(--blue);
-  color: #fff;
-}
 .order-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1302,9 +1232,6 @@
   .promo-strip h2 {
     font-size: 17px;
   }
-  .order-statuses {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .cart-summary {
     position: sticky;
     bottom: 0;
@@ -1484,45 +1411,6 @@
 }
 .sign-in-form .continue-shopping {
   justify-self: start;
-}
-.order-timeline.is-cancelled li.is-active {
-  border-color: #b7060f;
-  background: #fff2f2;
-  color: #b7060f;
-}
-.order-timeline.is-cancelled li.is-active span {
-  background: #b7060f;
-}
-.order-timeline-panel {
-  margin: 4px 0 18px;
-}
-.order-timeline-panel h2 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  letter-spacing: -0.02em;
-}
-.timeline-notes {
-  display: grid;
-  gap: 6px;
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-left: 3px solid #ffd0d2;
-  border-radius: 6px;
-  background: #fffafa;
-  font-size: 11px;
-}
-.timeline-notes li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.timeline-notes li span {
-  color: #8c94a0;
-  font-weight: 600;
-}
-.timeline-notes li small {
-  color: #8c94a0;
 }
 .receipt-block {
   display: grid;
@@ -2861,3 +2749,624 @@ html[lang='my'] .benefit-row p {
     padding: 0 10px;
   }
 }
+
+/* ------------------------------------------------------------------
+   Order progress - four customer stages, internal detail on demand.
+
+   The twelve internal stages stay in the backend and in the expandable
+   history; the track only shows what a shopper can act on.
+   ------------------------------------------------------------------ */
+
+.order-progress {
+  margin: 16px 0 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--maxx-radius);
+  background: #fff;
+}
+/* the tracking page already frames its content */
+.track-panel .order-progress {
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.order-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.order-progress-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.stage-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f3f6;
+  color: #5c6675;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stage-pill.is-cancelled {
+  background: #fdecec;
+  color: #b7060f;
+}
+
+.stage-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-track li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 2px;
+  text-align: center;
+}
+.stage-track li::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: #e7eaef;
+}
+.stage-track li:first-child::before {
+  display: none;
+}
+.stage-track li.is-done::before,
+.stage-track li.is-active::before {
+  background: #bfe6d0;
+}
+.stage-track li.is-active.is-cancelled::before {
+  background: #f3c4c4;
+}
+.stage-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #eef0f3;
+  color: #6c7583;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px #e7eaef;
+}
+.stage-track li.is-done .stage-dot {
+  background: #1c8b5b;
+  color: #fff;
+  box-shadow: 0 0 0 1px #bfe6d0;
+}
+.stage-track li.is-active .stage-dot {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 0 0 4px #fde2e3;
+}
+.stage-track li.is-active.is-cancelled .stage-dot {
+  background: #b7060f;
+  box-shadow: 0 0 0 4px #fbe0e0;
+}
+.stage-label {
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.stage-track li.is-done .stage-label {
+  color: #1c7a52;
+}
+.stage-track li.is-active .stage-label {
+  color: #b7060f;
+}
+html[lang='my'] .stage-label {
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* disclosure: internal history, closed by default */
+.order-history {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+.order-history > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  color: #4a5361;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.order-history > summary::-webkit-details-marker {
+  display: none;
+}
+.order-history > summary:focus-visible {
+  outline: 3px solid #ff9ca2;
+  outline-offset: 2px;
+}
+.history-chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.order-history[open] > summary {
+  border-bottom: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+}
+.order-history[open] .history-chevron {
+  transform: rotate(180deg);
+}
+.order-history-body {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+}
+.order-history-body .filter-note {
+  margin: 0;
+}
+.history-events {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-events li {
+  display: grid;
+  gap: 1px;
+  padding-left: 12px;
+  border-left: 2px solid #e7eaef;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.history-events li span {
+  color: #374151;
+  font-weight: 600;
+}
+.history-events li strong {
+  color: #111827;
+  font-weight: 500;
+}
+.history-events li small {
+  color: #8c94a0;
+}
+
+/* order rows: the same four labels as the track */
+.order-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f3f6;
+  color: #5c6675;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.order-card .order-stage {
+  justify-self: start;
+}
+.order-stage.is-open {
+  background: #fff3f3;
+  color: #b7060f;
+}
+.order-stage.is-done {
+  background: #eaf7f0;
+  color: #1c7a52;
+}
+.order-stage.is-cancelled {
+  background: #f1f3f6;
+  color: #5c6675;
+}
+
+/* ------------------------------------------------------------------
+   Product cards - one frame, one price line, one action.
+   ------------------------------------------------------------------ */
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #eceef2;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.product-card:hover {
+  border-color: #e2e6ec;
+  box-shadow: 0 12px 28px #0f172a12;
+}
+.product-media {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #f4f5f7;
+  overflow: hidden;
+}
+.product-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* keeps the product's white studio backdrop blending into the light frame */
+  mix-blend-mode: multiply;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.product-card:hover .product-media img {
+  transform: scale(1.04);
+}
+.product-media .product-image-fallback {
+  min-height: 0;
+  height: 100%;
+  gap: 8px;
+  background: #f4f5f7;
+  font-size: 9px;
+}
+.product-media .product-tag {
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 56px);
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 9px;
+}
+.product-media .product-wish {
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+}
+.product-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px 13px;
+}
+.product-info .product-brand {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+.product-info h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  height: auto;
+  margin: 0;
+  padding: 1px 0 2px;
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+html[lang='my'] .product-info h3 {
+  padding-top: 2px;
+  line-height: 1.7;
+}
+.product-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.product-price strong {
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.product-price .product-original-price {
+  margin: 0;
+  font-size: 11px;
+}
+.product-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  /* pinned to the card bottom so a two-line title cannot misalign a row */
+  margin-top: auto;
+  padding: 6px 10px;
+  border: 1px solid #f3c2c4;
+  border-radius: 9px;
+  background: #fff5f5;
+  color: #b7060f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.product-add:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+.product-add:disabled {
+  border-color: #e6e8ec;
+  background: #f6f7f9;
+  color: #9aa2ad;
+  cursor: not-allowed;
+}
+html[lang='my'] .product-add {
+  padding: 6px 8px;
+  line-height: 1.55;
+}
+.skeleton-card {
+  border: 1px solid #eceef2;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------
+   Catalog filters - one row, chips for what is on, advanced behind a toggle.
+   ------------------------------------------------------------------ */
+
+.filter-bar {
+  display: grid;
+  /* the base sheet sets a 4-column template: this bar is one column again */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--maxx-radius);
+  background: #fff;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 220px) auto;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.filter-row .filter-field,
+.filter-advanced .filter-field {
+  /* grid items default to min-content: a long option label would widen the page */
+  min-width: 0;
+}
+.filter-row .filter-field select,
+.filter-advanced .filter-field select {
+  width: 100%;
+  min-width: 0;
+}
+.filter-row .filter-field select {
+  height: 42px;
+}
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid #dfe3e8;
+  border-radius: 8px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.filter-toggle.is-open {
+  border-color: var(--blue);
+  background: #fff5f5;
+  color: var(--blue);
+}
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.filter-chips-label {
+  color: #8c94a0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #f1d4d5;
+  border-radius: 999px;
+  background: #fff5f5;
+  color: #b7060f;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.filter-chip:hover {
+  border-color: var(--blue);
+}
+.filter-chips-clear {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.filter-advanced {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #e7eaef;
+}
+html[lang='my'] .filter-chip,
+html[lang='my'] .filter-toggle,
+html[lang='my'] .filter-count {
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------------
+   Myanmar script + touch ergonomics.
+
+   Burmese stacks vowels, medials and tone marks above and below the baseline,
+   so every style that can hold Burmese gets leading of 1.5-1.65 and enough
+   vertical padding that the tallest mark stays inside its box.
+   ------------------------------------------------------------------ */
+
+html[lang='my'] body {
+  line-height: 1.65;
+}
+html[lang='my'] button,
+html[lang='my'] input,
+html[lang='my'] select,
+html[lang='my'] textarea,
+html[lang='my'] label,
+html[lang='my'] .eyebrow,
+html[lang='my'] .stage-pill,
+html[lang='my'] .order-stage,
+html[lang='my'] .product-tag,
+html[lang='my'] .bottom-nav a,
+html[lang='my'] .bottom-nav button {
+  line-height: 1.6;
+}
+html[lang='my'] h1,
+html[lang='my'] h2,
+html[lang='my'] h3,
+html[lang='my'] h4 {
+  /* negative tracking collides Burmese medials and tone marks */
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+html[lang='my'] .catalog-heading h1,
+html[lang='my'] .order-detail-head h1,
+html[lang='my'] .track-head h2 {
+  line-height: 1.5;
+}
+html[lang='my'] .product-brand,
+html[lang='my'] .filter-field > span,
+html[lang='my'] .filter-chips-label,
+html[lang='my'] .order-card header span {
+  letter-spacing: 0;
+}
+
+@media (max-width: 700px) {
+  /* thumb targets: every control a shopper taps is at least 44px tall */
+  .product-add,
+  .filter-toggle,
+  .filter-chip,
+  .filter-chips-clear,
+  .filter-field select,
+  .filter-field input,
+  .filter-check {
+    min-height: 44px;
+  }
+  .product-wish {
+    width: 40px;
+    height: 40px;
+  }
+  .filter-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .filter-toggle {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .filter-advanced {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-intro {
+    display: none;
+  }
+  .catalog-heading {
+    padding: 18px 0 14px;
+    margin-bottom: 14px;
+  }
+
+  /* the track becomes a vertical rail: no wrapped labels, no clipping */
+  .order-progress {
+    padding: 14px;
+  }
+  .track-panel .order-progress {
+    padding: 0;
+  }
+  .stage-track {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .stage-track li {
+    grid-template-columns: 30px minmax(0, 1fr);
+    justify-items: start;
+    align-items: start;
+    gap: 10px;
+    padding: 0 0 16px;
+    text-align: left;
+  }
+  .stage-track li:last-child {
+    padding-bottom: 0;
+  }
+  .stage-track li::before {
+    top: 28px;
+    left: 14px;
+    width: 2px;
+    height: calc(100% - 20px);
+  }
+  .stage-label {
+    padding-top: 4px;
+    font-size: 12.5px;
+  }
+  html[lang='my'] .stage-label {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .product-add {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .order-stage {
+    font-size: 10px;
+  }
+}
+

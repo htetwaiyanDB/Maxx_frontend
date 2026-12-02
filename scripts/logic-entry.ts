@@ -1,7 +1,14 @@
 export { mapStoreProduct, findMatchingVariant } from '../src/lib/catalog'
 export { parseRoute } from '../src/lib/router'
-export { fillTemplate, timelineStageLabel } from '../src/i18n'
+export { fillTemplate, timelineStageLabel, customerStageLabels } from '../src/i18n'
 export { normalizeMyanmarPhone } from '../src/lib/maxx-api'
 export { formatMmk } from '../src/lib/format'
 export { describeError } from '../src/lib/errors'
-export { deriveTimelineStage, timelineProgress, receiptUrl, dispatchRows } from '../src/lib/order-view'
+export {
+  customerProgress,
+  customerStageOf,
+  deriveTimelineStage,
+  timelineProgress,
+  receiptUrl,
+  dispatchRows,
+} from '../src/lib/order-view'

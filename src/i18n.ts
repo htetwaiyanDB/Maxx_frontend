@@ -75,7 +75,6 @@ const my = {
   newsletterSuccess: 'ကျေးဇူးတင်ပါတယ်။ စာရင်းသွင်းပြီးပါပြီ။',
   footerTagline: 'ခရီးတိုင်းအတွက် အပိုပစ္စည်းများ။',
   carouselLabel: 'ဆိုင်ကယ်အသုံးအဆောင်များ အထူးပြ',
-  heroMeta: 'ခရီးလမ်းတိုင်းအတွက်',
   guestInfo: 'ပစ္စည်းထည့်ရန် အကောင့်မလိုပါ။ အော်ဒါတင်ချိန်တွင် ဖုန်းနံပါတ် အတည်ပြုရပါမည်။',
   callHelp: '၀၉-၉၇၄ ၈၈၀ ၇၀၉ သို့ ဖုန်းခေါ်ပါ · တနင်္လာ–စနေ၊ ၉–၅ နာရီ',
   slideEyebrows: ['စီးနင်းမှုအတွက် အဆင်သင့်', 'ပိုထည့်ပါ။ ပိုဝေးဝေးသွားပါ။', 'စီးနင်းရန် အဆင်သင့်'],
@@ -89,6 +88,7 @@ const my = {
   /* catalog */
   resultsCount: 'ပစ္စည်း {count} မျိုး',
   filters: 'စစ်ထုတ်ရန်',
+  filterActive: 'ရွေးထားသည်',
   filterCategory: 'အမျိုးအစား',
   filterBrand: 'အမှတ်တံဆိပ်',
   filterModel: 'ဆိုင်ကယ်မော်ဒယ်',
@@ -370,8 +370,9 @@ const my = {
   orderDeviceOnlyNote: 'ဤအော်ဒါကို ဤစက်ပစ္စည်းတွင် သိမ်းထားသည်။ အခြေအနေ အသစ်များကို ဖုန်းနံပါတ် အတည်ပြုပြီးမှ ကြည့်နိုင်ပါသည်။',
   orderDetailLoadError: 'အော်ဒါ အသေးစိတ်ကို ရယူ၍ မရပါ။ ထပ်စမ်းပါ။',
   orderTimelineTitle: 'အော်ဒါ အဆင့်များ',
-  orderTimelineNote: 'အဆင့်များကို ဆိုင်မှ အတည်ပြုသည့်အခါ အလိုအလျောက် မွမ်းမံပါသည်။',
   timelineEmpty: 'အခြေအနေ အချက်အလက် မရှိသေးပါ။',
+  orderHistoryShow: 'အသေးစိတ် အခြေအနေ မှတ်တမ်း',
+  orderHistoryHint: 'ဆိုင်တွင်း အဆင့်များ — ဆိုင်မှ စစ်ဆေးရန် သိမ်းထားသည်။',
   shippingAddressTitle: 'ပို့ဆောင်ရန် လိပ်စာ',
   maskedPhoneLabel: 'ဖုန်းနံပါတ် (ဖျောက်ထားသည်)',
   streetLabel: 'လမ်း / အိမ်နံပါတ်',
@@ -491,7 +492,6 @@ const en: Dictionary = {
   newsletterSuccess: 'Thanks — you are on the list!',
   footerTagline: 'Parts for every ride.',
   carouselLabel: 'Featured motorcycle accessories',
-  heroMeta: 'BUILT FOR THE OPEN ROAD',
   guestInfo: 'No account needed to add products. You verify your phone when you order.',
   callHelp: 'Call 09-974880709 · Mon–Sat, 9 AM–5 PM',
   slideEyebrows: ['GEAR UP FOR THE RIDE', 'PACK MORE. GO FURTHER.', 'RIDE READY'],
@@ -505,6 +505,7 @@ const en: Dictionary = {
 
   resultsCount: '{count} products',
   filters: 'Filters',
+  filterActive: 'Active',
   filterCategory: 'Category',
   filterBrand: 'Brand',
   filterModel: 'Motorcycle model',
@@ -778,8 +779,9 @@ const en: Dictionary = {
   orderDeviceOnlyNote: 'This order is stored on this device. New statuses appear once your phone number is verified.',
   orderDetailLoadError: 'The order details could not be loaded. Try again.',
   orderTimelineTitle: 'Order progress',
-  orderTimelineNote: 'Stages update automatically as the shop confirms them.',
   timelineEmpty: 'No status information yet.',
+  orderHistoryShow: 'Full status history',
+  orderHistoryHint: 'Internal shop stages, kept for reference.',
   shippingAddressTitle: 'Delivery address',
   maskedPhoneLabel: 'Phone number (hidden)',
   streetLabel: 'Street / house number',
@@ -985,5 +987,32 @@ export const timelineStageLabels: Record<Language, Record<TimelineStage, string>
 /** Unknown stages fall through to the raw value instead of rendering nothing. */
 export function timelineStageLabel(stage: string, language: Language): string {
   return timelineStageLabels[language][stage as TimelineStage] ?? stage
+}
+
+/**
+ * The four stages a shopper actually acts on.
+ *
+ * The twelve internal stages above stay available for the shop and for the
+ * expandable history on the order screens, but a customer only needs to know
+ * whether the order was received, is being prepared, is on the way, or is done.
+ * `customerProgress()` in `lib/order-view.ts` does the collapsing.
+ */
+export const CUSTOMER_STAGE_ORDER = ['placed', 'processing', 'shipping', 'completed'] as const
+
+export type CustomerStage = (typeof CUSTOMER_STAGE_ORDER)[number]
+
+export const customerStageLabels: Record<Language, Record<CustomerStage, string>> = {
+  my: {
+    placed: 'အော်ဒါ လက်ခံရရှိပြီး',
+    processing: 'ပြင်ဆင်နေသည်',
+    shipping: 'ပို့ဆောင်နေသည်',
+    completed: 'ပြီးစီးပါပြီ',
+  },
+  en: {
+    placed: 'Order placed',
+    processing: 'Processing',
+    shipping: 'Out for delivery',
+    completed: 'Completed',
+  },
 }
 

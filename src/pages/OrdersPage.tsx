@@ -14,7 +14,7 @@ import { describeError } from '../lib/errors'
 import { formatDate } from '../lib/format'
 import { navigate } from '../lib/router'
 import { supportTelLink, supportViberLink } from '../lib/support'
-import { deliveryStatusLabels, fillTemplate, orderStatusLabels, paymentStatusLabels } from '../i18n'
+import { customerStageLabels, fillTemplate, timelineStageLabel } from '../i18n'
 import { regionName } from '../data/myanmar'
 import { STORAGE_KEYS, readJson } from '../lib/storage'
 import { useOrders } from '../contexts/OrdersContext'
@@ -23,7 +23,13 @@ import { useAuth } from '../contexts/AuthContext'
 import { useCart } from '../contexts/CartContext'
 import { useToast } from '../contexts/ToastContext'
 import { useCatalog } from '../hooks/useCatalog'
-import { storedOrderToView, toOrderView, type OrderView } from '../lib/order-view'
+import {
+  customerProgress,
+  deriveTimelineStage,
+  storedOrderToView,
+  toOrderView,
+  type OrderView,
+} from '../lib/order-view'
 import type { MaxxCustomerOrderDetail, MaxxOrderStatus, MaxxOrderSummary } from '../types/maxx'
 import { ConfirmDialog } from '../components/common/ConfirmDialog'
 import { EmptyState, ErrorState, SkeletonLines } from '../components/common/States'
@@ -213,9 +219,13 @@ function OrdersList() {
                 <span>{formatDate(order.created_at, language)}</span>
               </header>
               <p>
-                {order.items.length} {t.items} ·{' '}
-                {orderStatusLabels[language][order.order_status] ?? order.order_status}
+                {order.items.length} {t.items}
               </p>
+              <OrderStageChip
+                orderStatus={order.order_status}
+                paymentStatus={order.payment_status}
+                deliveryStatus={order.delivery_status}
+              />
               <footer>
                 <span>
                   {t.orderTotal}: {formatPrice(order.total_mmk)}
@@ -256,6 +266,36 @@ function OrdersList() {
   )
 }
 
+/**
+ * Row label for the four-stage progress. The list answer carries the same three
+ * statuses as the detail page, so a card can never contradict the track.
+ */
+function OrderStageChip({
+  orderStatus,
+  paymentStatus,
+  deliveryStatus,
+}: {
+  orderStatus: string
+  paymentStatus?: string | null
+  deliveryStatus?: string | null
+}) {
+  const { language } = useLanguage()
+  const progress = customerProgress(
+    [],
+    deriveTimelineStage({ orderStatus, paymentStatus, deliveryStatus }),
+  )
+  const label = progress.cancelled
+    ? timelineStageLabel('cancelled', language)
+    : customerStageLabels[language][progress.current]
+  const tone = progress.cancelled
+    ? 'is-cancelled'
+    : progress.current === 'completed'
+      ? 'is-done'
+      : 'is-open'
+
+  return <span className={`order-stage ${tone}`}>{label}</span>
+}
+
 function ServerOrderCard({ order }: { order: MaxxOrderSummary }) {
   const { t, language, formatPrice } = useLanguage()
   const preview = order.items_preview
@@ -270,9 +310,13 @@ function ServerOrderCard({ order }: { order: MaxxOrderSummary }) {
         <span>{formatDate(order.created_at, language)}</span>
       </header>
       <p>
-        {fillTemplate(t.ordersItemCount, { count: order.item_count })} ·{' '}
-        {orderStatusLabels[language][order.order_status] ?? order.order_status}
+        {fillTemplate(t.ordersItemCount, { count: order.item_count })}
       </p>
+      <OrderStageChip
+        orderStatus={order.order_status}
+        paymentStatus={order.payment_status}
+        deliveryStatus={order.delivery_status}
+      />
       {preview && <p className="order-card-preview">{preview}</p>}
       <footer>
         <span>
@@ -592,21 +636,6 @@ function OrderDetailView({
         <strong className="order-detail-total">{formatPrice(view.total)}</strong>
       </header>
 
-      <div className="order-statuses">
-        <div>
-          <span>{t.orderStatusLabel}</span>
-          <strong>{orderStatusLabels[language][view.orderStatus] ?? view.orderStatus}</strong>
-        </div>
-        <div>
-          <span>{t.paymentStatusLabel}</span>
-          <strong>{paymentStatusLabels[language][view.paymentStatus] ?? view.paymentStatus}</strong>
-        </div>
-        <div>
-          <span>{t.deliveryStatusLabel}</span>
-          <strong>{deliveryStatusLabels[language][view.deliveryStatus] ?? view.deliveryStatus}</strong>
-        </div>
-      </div>
-
       <OrderTimeline
         events={view.timeline}
         orderStatus={view.orderStatus}
@@ -737,7 +766,6 @@ function OrderDetailView({
           <p className="filter-note">
             {t.lastUpdated}: {formatDate(view.updatedAt ?? view.createdAt, language)}
           </p>
-          <p className="filter-note">{t.orderTimelineNote}</p>
         </section>
       </div>
 

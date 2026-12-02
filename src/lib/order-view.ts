@@ -5,7 +5,7 @@ import type {
   MaxxTimelineEvent,
   MaxxTrackedOrder,
 } from '../types/maxx'
-import { TIMELINE_STAGE_ORDER, type TimelineStage } from '../i18n'
+import { TIMELINE_STAGE_ORDER, type CustomerStage, type TimelineStage, CUSTOMER_STAGE_ORDER } from '../i18n'
 
 /**
  * One normalised shape for every order screen.
@@ -202,6 +202,10 @@ export type TimelineProgress = {
 /**
  * A cancellation is terminal: the customer sees the stages that actually
  * happened and then "Cancelled", not a row of steps that can never be reached.
+ *
+ * Customer screens use `customerProgress()` below, which collapses this list
+ * into the four stages a shopper acts on. This function still describes the
+ * full twelve-stage audit for shop-side views.
  */
 export function timelineProgress(events: MaxxTimelineEvent[], fallback: TimelineStage): TimelineProgress {
   const reached = new Set<TimelineStage>()
@@ -234,6 +238,82 @@ export function timelineProgress(events: MaxxTimelineEvent[], fallback: Timeline
     stages,
     activeStage,
     activeIndex: stages.indexOf(activeStage),
+    cancelled,
+    reached,
+  }
+}
+
+/** Internal stage → customer stage. `cancelled` has no customer stage. */
+const CUSTOMER_STAGE_BY_TIMELINE_STAGE: Record<Exclude<TimelineStage, 'cancelled'>, CustomerStage> = {
+  order_received: 'placed',
+  waiting_for_confirmation: 'placed',
+  waiting_for_payment: 'placed',
+  payment_checking: 'processing',
+  payment_confirmed: 'processing',
+  preparing: 'processing',
+  ready_for_dispatch: 'processing',
+  handed_to_transport: 'shipping',
+  arrived_ready_to_collect: 'shipping',
+  delivered: 'completed',
+  completed: 'completed',
+}
+
+export function customerStageOf(stage: TimelineStage): CustomerStage | null {
+  return stage === 'cancelled' ? null : CUSTOMER_STAGE_BY_TIMELINE_STAGE[stage]
+}
+
+export type CustomerProgress = {
+  /** The four customer stages, always in order. */
+  stages: CustomerStage[]
+  /** Index of the stage the order is on. */
+  activeIndex: number
+  current: CustomerStage
+  /** The order ended early: later stages are never shown as reached. */
+  cancelled: boolean
+  reached: Set<CustomerStage>
+}
+
+/**
+ * Collapses the twelve internal stages into the four a customer can act on.
+ *
+ * Payment verification, packing and gate hand-off are shop-side detail: they
+ * only decide *which* of the four stages is current. A cancelled order keeps
+ * the stages it actually reached and stops there, so the customer never sees a
+ * row of steps that can no longer happen.
+ */
+export function customerProgress(events: MaxxTimelineEvent[], fallback: TimelineStage): CustomerProgress {
+  const reached = new Set<CustomerStage>()
+  let highest = -1
+  let cancelled = false
+
+  const mark = (stage: CustomerStage | null) => {
+    if (!stage) return
+    const index = CUSTOMER_STAGE_ORDER.indexOf(stage)
+    if (index < 0) return
+    if (index > highest) highest = index
+    for (const entry of CUSTOMER_STAGE_ORDER.slice(0, index + 1)) reached.add(entry)
+  }
+
+  for (const event of events) {
+    if (event.stage === 'cancelled') {
+      cancelled = true
+      continue
+    }
+    mark(customerStageOf(event.stage))
+  }
+
+  // A device snapshot has no audit trail; the statuses carry the same answer.
+  if (!events.length) mark(customerStageOf(fallback))
+  if (fallback === 'cancelled') {
+    cancelled = true
+    mark('placed')
+  }
+  if (highest < 0) mark('placed')
+
+  return {
+    stages: [...CUSTOMER_STAGE_ORDER],
+    activeIndex: highest,
+    current: CUSTOMER_STAGE_ORDER[highest],
     cancelled,
     reached,
   }
