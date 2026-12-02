@@ -137,44 +137,26 @@ jobs:
             exit "$status"
           fi
 
-      - name: Verify the live site
+      # Deliberately NO public-URL check here.
+      #
+      # The storefront is served through Cloudflare, which is blocked/unreliable
+      # from some networks. A curl from the runner would then paint the run red
+      # for a site that is actually up, and a red run has to mean "this deploy
+      # broke something".
+      #
+      # The authoritative gate lives in docker/ci-deploy.sh instead: it waits for
+      # the container's own healthcheck (127.0.0.1:8080/healthz) and rolls the
+      # previous image back if that never turns healthy. That check never leaves
+      # the server, so no DNS, CDN or ISP can influence it.
+      - name: Summary
         run: |
-          set -euo pipefail
-
-          url="https://${SITE_HOST}/"
-          code=""
-
-          # Cloudflare sits in front of the container; a fresh edge may answer
-          # with a cached object for a moment, so retry before failing.
-          for attempt in 1 2 3 4 5 6; do
-            code=$(curl -4 -sS -m 15 -o /tmp/live.html -w '%{http_code}' "$url" || true)
-            [ "$code" = "200" ] && break
-            echo "attempt $attempt: $url -> ${code:-no response}, retrying in 5s"
-            sleep 5
-          done
-          [ "$code" = "200" ] || { echo "::error::$url answered ${code:-no response} after the deploy"; exit 1; }
-
-          grep -q '<title>' /tmp/live.html \
-            || { echo "::error::the live page is not the storefront shell"; exit 1; }
-
-          # The shell must reference a bundle that actually downloads — a 200 on
-          # index.html alone would also be served by an empty document root.
-          # `|| true` keeps `set -e` + `pipefail` from aborting with grep's exit
-          # status before the annotation below can explain what is wrong.
-          asset=$(grep -oE '/assets/[A-Za-z0-9_.-]+\.js' /tmp/live.html | head -1 || true)
-          [ -n "$asset" ] || { echo "::error::the live page references no /assets/ bundle"; exit 1; }
-          asset_code=$(curl -4 -sS -m 20 -o /dev/null -w '%{http_code}' "https://${SITE_HOST}${asset}")
-          [ "$asset_code" = "200" ] \
-            || { echo "::error::$asset answered $asset_code"; exit 1; }
-
-          echo "live: $url -> $code, $asset -> $asset_code"
-
           {
             echo "### Storefront released"
             echo ""
             echo "| | |"
             echo "| --- | --- |"
             echo "| Commit | \`${GITHUB_SHA:0:12}\` |"
-            echo "| Site | $url |"
-            echo "| Bundle | \`$asset\` |"
+            echo "| Site | https://${SITE_HOST}/ |"
+            echo "| Gate | container healthcheck on the server (127.0.0.1:8080/healthz) |"
+            echo "| Rollback | automatic if the new container is not healthy |"
           } >> "$GITHUB_STEP_SUMMARY"

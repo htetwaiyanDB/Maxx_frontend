@@ -153,7 +153,10 @@ fi
 # ---------------------------------------------------------------------------
 if [ -x ./docker/install-server.sh ]; then
   log "Re-applying the nginx site"
-  ./docker/install-server.sh || warn "install-server.sh reported a problem (site left as it was)"
+  # SKIP_PUBLIC_CHECK=1: the public URL check needs DNS + Cloudflare, which is
+  # blocked from some networks. The container healthcheck above is the gate.
+  SKIP_PUBLIC_CHECK=1 ./docker/install-server.sh \
+    || warn "install-server.sh reported a problem (site left as it was)"
 else
   warn "docker/install-server.sh not executable — nginx site not re-applied"
 fi
@@ -167,16 +170,12 @@ docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
 
 log "Result"
 docker ps --filter name=maxx-storefront --format '  {{.Names}}  {{.Status}}  {{.Ports}}'
-curl -fsS -m 5 -o /dev/null -w '  container /healthz               -> %{http_code}\n' \
+# Only the loopback healthcheck here: the public URL is reached through
+# Cloudflare, which is blocked/unreliable from some networks, so checking it
+# from this box would report a problem where there is none. Nothing outside the
+# server gets a vote on whether a deploy succeeded.
+curl -fsS -m 5 -o /dev/null -w '  container /healthz -> %{http_code}\n' \
   http://127.0.0.1:8080/healthz || warn "container is not answering on 127.0.0.1:8080"
-# -4: this host has no IPv6 egress, and the domain resolves to Cloudflare's
-# AAAA records first — an unpinned curl then fails with "couldn't connect".
-# This is only a courtesy check: the resolver on a small VPS is allowed to be
-# flaky, and the deploy workflow verifies the public URL from the runner, which
-# is the network that actually matters.
-curl -4 -fsS -m 10 -o /dev/null -w '  public https://ecom.winterarc.asia -> %{http_code}\n' \
-  https://ecom.winterarc.asia/ \
-  || warn "public URL check inconclusive from this host (resolver or IPv6 egress) — the workflow verifies it from the runner"
 df -h / | tail -1
 echo
 echo "storefront released to $DEST_DIR"

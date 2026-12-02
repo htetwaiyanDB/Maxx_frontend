@@ -137,8 +137,20 @@ curl -fsS -o /dev/null -w "container   http://127.0.0.1:${APP_PORT}/      -> %{h
   "http://127.0.0.1:${APP_PORT}/"
 curl -fsS -o /dev/null -w "nginx       http://127.0.0.1/            -> %{http_code}\n" \
   -H "Host: ${DOMAIN}" http://127.0.0.1/
-curl -4 -fsS -o /dev/null -w "public      https://${DOMAIN}/            -> %{http_code}\n" \
-  "https://${DOMAIN}/" || warn "public HTTPS check failed (DNS or certificate not ready yet)"
+
+# The public check leaves the box (DNS -> Cloudflare -> back in), so it is the
+# only one that can report a problem for a site that is actually fine: Cloudflare
+# is blocked or throttled from some networks, and this host has no IPv6 egress
+# while the domain publishes AAAA records. It is therefore skipped when the
+# release script runs this (SKIP_PUBLIC_CHECK=1) — there, the container
+# healthcheck is the gate — and kept for a manual first-time setup.
+if [ "${SKIP_PUBLIC_CHECK:-0}" = "1" ]; then
+  echo "public      https://${DOMAIN}/            -> skipped (SKIP_PUBLIC_CHECK=1)"
+else
+  curl -4 -fsS -o /dev/null -w "public      https://${DOMAIN}/            -> %{http_code}\n" \
+    "https://${DOMAIN}/" \
+    || warn "public HTTPS check inconclusive (DNS, CDN or ISP) — the site itself answered on 127.0.0.1 above"
+fi
 
 log "Renewal timer"
 systemctl list-timers certbot.timer --no-pager | sed -n '1,3p'
