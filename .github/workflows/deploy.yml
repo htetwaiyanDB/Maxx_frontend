@@ -1,0 +1,162 @@
+name: Deploy storefront
+
+# Every push to main builds, checks and releases the storefront on the VPS.
+# The heavy lifting happens on the server inside docker/ci-deploy.sh (mirror the
+# release, build the image, restart, health gate, roll back on failure); this
+# workflow only proves the commit builds and then hands it the archive.
+#
+# Request path after a release:
+#   browser --https--> host nginx (ecom.winterarc.asia, Let's Encrypt)
+#                     --http--> 127.0.0.1:8080 (maxx-storefront container)
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   SSH_HOST         the server IP, e.g. 8.219.125.0
+#   SSH_USER         root
+#   SSH_PRIVATE_KEY  the private half of the deploy key whose public half is in
+#                    /root/.ssh/authorized_keys on the server. That entry is
+#                    restricted to `bash /usr/local/sbin/maxx-frontend-deploy.sh`,
+#                    so this key cannot run anything else on the box.
+# Optional:
+#   SSH_PORT         defaults to 22
+# Repository variables that override the defaults below:
+#   VITE_MEDUSA_BACKEND_URL, VITE_MEDUSA_PUBLISHABLE_KEY, VITE_SUPPORT_PHONE, SITE_HOST
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two releases at once; a queued deploy is worth more than a cancelled
+# one, so an in-flight release is allowed to finish.
+concurrency:
+  group: frontend-deploy
+  cancel-in-progress: false
+
+env:
+  VITE_MEDUSA_BACKEND_URL: ${{ vars.VITE_MEDUSA_BACKEND_URL || 'https://apimedusa.winterarc.asia' }}
+  VITE_MEDUSA_PUBLISHABLE_KEY: ${{ vars.VITE_MEDUSA_PUBLISHABLE_KEY || 'pk_24a9930319c7972857ec76bc441a0088526cfb83e3ccc8b7414e5930e751104a' }}
+  VITE_SUPPORT_PHONE: ${{ vars.VITE_SUPPORT_PHONE || '+959977144320' }}
+  SITE_HOST: ${{ vars.SITE_HOST || 'ecom.winterarc.asia' }}
+
+jobs:
+  deploy:
+    name: Release on the server
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # A commit that does not build must never reach the server, otherwise the
+      # release script would spend minutes rebuilding it before failing.
+      - name: Build the bundle
+        run: |
+          set -euo pipefail
+          npm run check:env
+          npm run build
+          ls -la dist dist/assets
+
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -uo pipefail
+
+          port="${SSH_PORT:-22}"
+
+          # Report a missing secret as an annotation instead of a bare exit 1.
+          missing=()
+          [ -n "${SSH_HOST:-}" ] || missing+=("SSH_HOST")
+          [ -n "${SSH_USER:-}" ] || missing+=("SSH_USER")
+          [ -n "${SSH_PRIVATE_KEY:-}" ] || missing+=("SSH_PRIVATE_KEY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Repository secret(s) not set: ${missing[*]} - add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+          install -m 700 -d ~/.ssh
+          # A key pasted with CRLF line endings is rejected by ssh, so normalise
+          # the line endings before anything else touches the file.
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if ! grep -q 'BEGIN .*PRIVATE KEY' ~/.ssh/deploy_key; then
+            echo "::error::SSH_PRIVATE_KEY does not contain a BEGIN ... PRIVATE KEY block."
+            exit 1
+          fi
+
+          # The .env that compose reads its build args from. Generated here, never
+          # edited on the server, so the deployed configuration always matches
+          # this workflow (and a change to a value rebuilds the bundle).
+          printf 'VITE_MEDUSA_BACKEND_URL=%s\nVITE_MEDUSA_PUBLISHABLE_KEY=%s\nVITE_SUPPORT_PHONE=%s\n' \
+            "$VITE_MEDUSA_BACKEND_URL" "$VITE_MEDUSA_PUBLISHABLE_KEY" "$VITE_SUPPORT_PHONE" > .env
+          echo "build-time env: $VITE_MEDUSA_BACKEND_URL / phone $VITE_SUPPORT_PHONE"
+
+          # Lets the release script (and the log) name the commit that is live.
+          echo "$GITHUB_SHA" > BUILD_SHA
+
+          echo "Deploying to $SSH_USER@$SSH_HOST:$port"
+          echo "Shipping $(du -sh --exclude=.git --exclude=node_modules --exclude=dist . | cut -f1) of source"
+
+          set -e
+          # dist/ is excluded: the Docker build stage compiles its own bundle from
+          # the shipped sources, so shipping one would only risk a stale copy.
+          # .git and node_modules would add tens of megabytes to every deploy.
+          if tar -czf - \
+               --exclude=.git \
+               --exclude=node_modules \
+               --exclude=dist \
+               --exclude='scripts/.tmp' \
+               -C . . | ssh -i ~/.ssh/deploy_key -p "$port" \
+                  -o IdentitiesOnly=yes \
+                  -o StrictHostKeyChecking=accept-new \
+                  -o BatchMode=yes \
+                  -o ConnectTimeout=20 \
+                  "$SSH_USER@$SSH_HOST" "bash /usr/local/sbin/maxx-frontend-deploy.sh" 2> ~/ssh.err; then
+            echo "Deploy finished"
+          else
+            status=$?
+            echo "::error::the release script on the server failed (exit $status). Its output is above; remote stderr follows."
+            tail -n 30 ~/ssh.err || true
+            # A script that gives up before reading the archive closes the pipe,
+            # so the local tar reports a short write. That is the consequence, not
+            # the cause: the reason is the last "!!" line the script printed.
+            if grep -q 'Wrote only' ~/ssh.err; then
+              echo "::error::the server stopped before the release reached it, so nothing was changed there. The '!!' line above is the check that refused it."
+            fi
+            exit "$status"
+          fi
+
+      # Deliberately NO public-URL check here.
+      #
+      # The storefront is served through Cloudflare, which is blocked/unreliable
+      # from some networks. A curl from the runner would then paint the run red
+      # for a site that is actually up, and a red run has to mean "this deploy
+      # broke something".
+      #
+      # The authoritative gate lives in docker/ci-deploy.sh instead: it waits for
+      # the container's own healthcheck (127.0.0.1:8080/healthz) and rolls the
+      # previous image back if that never turns healthy. That check never leaves
+      # the server, so no DNS, CDN or ISP can influence it.
+      - name: Summary
+        run: |
+          {
+            echo "### Storefront released"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Commit | \`${GITHUB_SHA:0:12}\` |"
+            echo "| Site | https://${SITE_HOST}/ |"
+            echo "| Gate | container healthcheck on the server (127.0.0.1:8080/healthz) |"
+            echo "| Rollback | automatic if the new container is not healthy |"
+          } >> "$GITHUB_STEP_SUMMARY"

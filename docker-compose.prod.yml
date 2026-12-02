@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------------------
+# MAXX Moto storefront — production compose file for the winterarc.asia server.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build    # build + start
+#   docker compose -f docker-compose.prod.yml logs -f web      # access log
+#
+# Difference from docker-compose.yml: the container is published on the LOOPBACK
+# address only (127.0.0.1:8080) instead of every interface. Ports 80/443 on this
+# host already belong to the system nginx, which owns the TLS certificates
+# (apimedusa.winterarc.asia) and is renewed by certbot.timer. So the request path
+# for the storefront is:
+#
+#   browser --https--> host nginx (ecom.winterarc.asia, Let's Encrypt)
+#                     --http--> 127.0.0.1:8080 (this container)
+#
+# Keeping the container on loopback means its :8080 cannot be reached directly
+# from the internet (no plaintext bypass of the TLS proxy) and nothing has to be
+# exposed in the Alibaba Cloud security group for it.
+#
+# Vite inlines VITE_* at BUILD time, so the values below are build args, not
+# runtime env: change one -> rebuild (compose does that automatically because the
+# args are part of the build hash). Values come from /srv/maxx-frontend/.env.
+# ---------------------------------------------------------------------------
+name: maxx-storefront
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # `:?` makes compose refuse to build if the value is empty instead of
+        # silently shipping a bundle that calls http://localhost:9000.
+        VITE_MEDUSA_BACKEND_URL: ${VITE_MEDUSA_BACKEND_URL:?VITE_MEDUSA_BACKEND_URL is required}
+        VITE_MEDUSA_PUBLISHABLE_KEY: ${VITE_MEDUSA_PUBLISHABLE_KEY:?VITE_MEDUSA_PUBLISHABLE_KEY is required}
+        VITE_SUPPORT_PHONE: ${VITE_SUPPORT_PHONE:?VITE_SUPPORT_PHONE is required}
+    image: maxx-storefront:${TAG:-latest}
+    container_name: maxx-storefront
+    restart: unless-stopped
+    ports:
+      # Loopback only — host nginx is the only thing that may talk to it.
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+
+    # ---- hard resource ceiling ----------------------------------------------
+    # The host is a 2 vCPU / 700 MB VPS that also runs the Medusa backend and
+    # postgres, so the static server must stay inside a small fixed budget.
+    cpus: "0.50"
+    mem_limit: 128m
+    mem_reservation: 32m
+    mem_swappiness: 0
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 1024
+
+    # ---- no state on the server's disk --------------------------------------
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=8m
+
+    # ---- container hardening ------------------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - NET_RAW
+      - SYS_ADMIN
+      - MKNOD
+      - SETFCAP
+      - AUDIT_WRITE
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    stop_grace_period: 10s

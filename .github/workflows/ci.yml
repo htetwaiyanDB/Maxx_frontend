@@ -1,0 +1,86 @@
+name: CI
+
+# Type-check, build and render-test every change. Nothing is deployed from here:
+# deploy.yml runs the same build for main and then releases it to the VPS.
+#
+# No secrets are needed — this workflow only reads the repository.
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]   # main is covered by deploy.yml (same build + release)
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Vite inlines VITE_* at BUILD time (see README), so the bundle is compiled with
+# these values. Override them with repository variables of the same name; the
+# defaults are what ecom.winterarc.asia runs.
+env:
+  VITE_MEDUSA_BACKEND_URL: ${{ vars.VITE_MEDUSA_BACKEND_URL || 'https://apimedusa.winterarc.asia' }}
+  VITE_MEDUSA_PUBLISHABLE_KEY: ${{ vars.VITE_MEDUSA_PUBLISHABLE_KEY || 'pk_24a9930319c7972857ec76bc441a0088526cfb83e3ccc8b7414e5930e751104a' }}
+  VITE_SUPPORT_PHONE: ${{ vars.VITE_SUPPORT_PHONE || '+959977144320' }}
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22   # same major as the Dockerfile build stage
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Fails the run when a VITE_* value is missing or still a placeholder,
+      # which would otherwise ship a bundle that calls http://localhost:9000.
+      - name: Check the build-time environment
+        run: npm run check:env
+
+      - name: Logic tests
+        run: npm run test:logic
+
+      - name: Render smoke test
+        run: npm run test:render
+
+      # tsc -b && vite build — the exact command the Docker build stage runs.
+      - name: Build the bundle
+        run: npm run build
+
+      - name: Verify the build output
+        run: |
+          set -euo pipefail
+
+          [ -f dist/index.html ] || { echo "::error::dist/index.html is missing"; exit 1; }
+          grep -q '/assets/' dist/index.html \
+            || { echo "::error::dist/index.html references no /assets/ bundle"; exit 1; }
+
+          js_count=$(find dist/assets -name '*.js' | wc -l)
+          [ "$js_count" -ge 1 ] || { echo "::error::no JS bundle in dist/assets"; exit 1; }
+
+          # The one failure mode the build itself cannot see: the backend URL was
+          # not inlined and the app fell back to its localhost default.
+          if grep -rq 'localhost:9000' dist/assets/*.js; then
+            echo "::error::the bundle still calls http://localhost:9000 — VITE_MEDUSA_BACKEND_URL was not inlined"
+            exit 1
+          fi
+
+          echo "dist/: $(du -sh dist | cut -f1), $js_count JS bundle(s)"
+          ls -la dist dist/assets
+
+      # Catches a broken compose file (bad YAML, missing build arg) before the
+      # deploy workflow builds it on the server.
+      - name: Validate the production compose file
+        run: |
+          set -euo pipefail
+          cp .env.example .env    # compose reads the VITE_* build args from here
+          docker compose -f docker-compose.prod.yml config --quiet
+          echo "docker-compose.prod.yml is valid"
