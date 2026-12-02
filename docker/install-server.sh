@@ -17,6 +17,8 @@
 #   CERTBOT_EMAIL=...            account e-mail (only used for a fresh account)
 #   FORCE=1                      re-install the site template, discarding the
 #                                certbot-managed TLS block (rarely wanted)
+#   FORCE_CI_SCRIPT=1            re-install /usr/local/sbin/maxx-frontend-deploy.sh
+#                                from docker/ci-deploy.sh (after editing it)
 #
 # TLS renewal is already handled by the host: certbot.timer runs `certbot renew`
 # twice a day for every certificate in /etc/letsencrypt/renewal, and certbot's
@@ -102,14 +104,40 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Prove the full path: container -> nginx via Host header -> public HTTPS
+# 4. CI release entry point
+#
+#    The GitHub Actions deploy key is locked to `bash
+#    /usr/local/sbin/maxx-frontend-deploy.sh`, i.e. to a copy that lives OUTSIDE
+#    the checkout, so a pushed commit cannot rewrite the root-owned script that
+#    runs it. It is therefore installed only when missing (FORCE=1 to update it
+#    deliberately after changing docker/ci-deploy.sh).
+# ---------------------------------------------------------------------------
+CI_SCRIPT_SRC="$ROOT_DIR/docker/ci-deploy.sh"
+CI_SCRIPT_DEST="/usr/local/sbin/maxx-frontend-deploy.sh"
+
+if [ -f "$CI_SCRIPT_SRC" ]; then
+  if [ -x "$CI_SCRIPT_DEST" ] && [ "${FORCE_CI_SCRIPT:-0}" != "1" ]; then
+    log "Keeping the installed CI release script"
+    echo "$CI_SCRIPT_DEST"
+  else
+    log "Installing the CI release entry point"
+    # sed guards against a CRLF checkout: the file is executed via its shebang,
+    # so a stray \r turns the interpreter name into "bash\r".
+    sed 's/\r$//' "$CI_SCRIPT_SRC" > "$CI_SCRIPT_DEST.tmp"
+    chmod 0755 "$CI_SCRIPT_DEST.tmp"
+    mv -f "$CI_SCRIPT_DEST.tmp" "$CI_SCRIPT_DEST"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Prove the full path: container -> nginx via Host header -> public HTTPS
 # ---------------------------------------------------------------------------
 log "Verifying"
 curl -fsS -o /dev/null -w "container   http://127.0.0.1:${APP_PORT}/      -> %{http_code}\n" \
   "http://127.0.0.1:${APP_PORT}/"
 curl -fsS -o /dev/null -w "nginx       http://127.0.0.1/            -> %{http_code}\n" \
   -H "Host: ${DOMAIN}" http://127.0.0.1/
-curl -fsS -o /dev/null -w "public      https://${DOMAIN}/            -> %{http_code}\n" \
+curl -4 -fsS -o /dev/null -w "public      https://${DOMAIN}/            -> %{http_code}\n" \
   "https://${DOMAIN}/" || warn "public HTTPS check failed (DNS or certificate not ready yet)"
 
 log "Renewal timer"

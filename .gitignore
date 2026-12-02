@@ -21,3 +21,6 @@ Thumbs.db
 # generated test bundles
 scripts/.tmp/
 
+# commit SHA of the release built by CI (.github/workflows/deploy.yml)
+BUILD_SHA
+
