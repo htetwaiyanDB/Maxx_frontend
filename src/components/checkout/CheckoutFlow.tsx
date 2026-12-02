@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CreditCard, MapPin, Shield, Truck } from 'lucide-react'
+import { ArrowRight, Check, CreditCard, MapPin, Shield, Truck } from 'lucide-react'
 import { createMaxxOrder } from '../../lib/maxx-api'
 import { errorCode, describeError } from '../../lib/errors'
 import { fillTemplate } from '../../i18n'
@@ -68,6 +68,13 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
     if (profile.choice === 'direct_delivery') return t.deliveryDirect
     return t.deliveryConsult
   }, [profile.choice, t.deliveryBusGate, t.deliveryConsult, t.deliveryDirect])
+
+  const stepItems = [
+    { id: 'otp' as Step, label: t.stepOtp },
+    { id: 'details' as Step, label: t.stepDetails },
+    { id: 'review' as Step, label: t.stepReview },
+  ]
+  const stepIndex = Math.max(0, stepItems.findIndex((item) => item.id === step))
 
   const submitOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -148,9 +155,18 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
   return (
     <div className="checkout-flow">
       <ol className="checkout-steps" aria-label={t.checkoutTitle}>
-        <li className={step === 'otp' ? 'is-active' : auth.isAuthenticated ? 'is-done' : ''}>{t.stepOtp}</li>
-        <li className={step === 'details' ? 'is-active' : step === 'review' ? 'is-done' : ''}>{t.stepDetails}</li>
-        <li className={step === 'review' ? 'is-active' : ''}>{t.stepReview}</li>
+        {stepItems.map((item, index) => (
+          <li
+            key={item.id}
+            className={index < stepIndex ? 'is-done' : index === stepIndex ? 'is-active' : 'is-todo'}
+            aria-current={index === stepIndex ? 'step' : undefined}
+          >
+            <span className="checkout-step-index" aria-hidden="true">
+              {index < stepIndex ? <Check size={12} /> : index + 1}
+            </span>
+            <span className="checkout-step-label">{item.label}</span>
+          </li>
+        ))}
       </ol>
 
       {step === 'otp' && (
@@ -158,18 +174,20 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
           <p className="checkout-intro">{t.otpIntro}</p>
           {!auth.challengeActive ? (
             <>
-              <label htmlFor="checkout-phone">{t.phoneLabel}</label>
-              <input
-                id="checkout-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder={t.phonePlaceholder}
-                value={phoneInput}
-                onChange={(event) => setPhoneInput(event.target.value)}
-                required
-              />
-              <p className="checkout-hint">
+              <div className="checkout-field">
+                <label htmlFor="checkout-phone">{t.phoneLabel}</label>
+                <input
+                  id="checkout-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder={t.phonePlaceholder}
+                  value={phoneInput}
+                  onChange={(event) => setPhoneInput(event.target.value)}
+                  required
+                />
+              </div>
+              <p className="checkout-hint is-plain">
                 <Shield size={15} aria-hidden="true" /> {t.otpPrivacy}
               </p>
               {auth.error && (
@@ -177,56 +195,67 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
                   {auth.error}
                 </p>
               )}
-              <button className="checkout-button" type="submit" disabled={auth.isBusy}>
-                {auth.isBusy ? t.waiting : t.sendCode} <ArrowRight size={16} aria-hidden="true" />
-              </button>
-              <p className="checkout-demo-note">{t.otpNote}</p>
+              <div className="checkout-actions">
+                <button className="checkout-button" type="submit" disabled={auth.isBusy}>
+                  {auth.isBusy ? t.waiting : t.sendCode} <ArrowRight size={16} aria-hidden="true" />
+                </button>
+                <p className="checkout-demo-note">{t.otpNote}</p>
+              </div>
             </>
           ) : (
             <>
-              <label htmlFor="checkout-code">{t.otpCodeLabel}</label>
-              <input
-                id="checkout-code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]*"
-                maxLength={10}
-                placeholder="123456"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                required
-              />
-              <p className="checkout-hint">
+              <div className="checkout-field">
+                <label htmlFor="checkout-code">{t.otpCodeLabel}</label>
+                <input
+                  id="checkout-code"
+                  className="otp-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={10}
+                  placeholder="123456"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  required
+                />
+              </div>
+              <p className="checkout-hint is-plain">
                 <Shield size={15} aria-hidden="true" /> {t.otpSentTo} {auth.challengePhone}
               </p>
-              <p className="checkout-hint">{fillTemplate(t.otpExpiresIn, { time: formatCountdown(auth.expiresIn) })}</p>
+              <p className="checkout-hint is-plain">
+                {fillTemplate(t.otpExpiresIn, { time: formatCountdown(auth.expiresIn) })}
+              </p>
               {auth.error && (
                 <p className="checkout-error" role="alert">
                   {auth.error}
                 </p>
               )}
-              <button className="checkout-button" type="submit" disabled={auth.isBusy}>
-                {auth.isBusy ? t.waiting : t.verifyCode} <ArrowRight size={16} aria-hidden="true" />
-              </button>
-              <button
-                className="continue-shopping"
-                type="button"
-                disabled={auth.resendIn > 0 || auth.isBusy}
-                onClick={() => void auth.sendCode(auth.challengePhone)}
-              >
-                {auth.resendIn > 0 ? `${t.resendIn} ${auth.resendIn}s` : t.resendCode}
-              </button>
-              <button
-                className="continue-shopping"
-                type="button"
-                onClick={() => {
-                  auth.changePhone()
-                  setCode('')
-                }}
-              >
-                {t.changePhone}
-              </button>
+              <div className="checkout-actions">
+                <button className="checkout-button" type="submit" disabled={auth.isBusy}>
+                  {auth.isBusy ? t.waiting : t.verifyCode} <ArrowRight size={16} aria-hidden="true" />
+                </button>
+                <div className="checkout-actions-row">
+                  <button
+                    className="ghost-button"
+                    type="button"
+                    disabled={auth.resendIn > 0 || auth.isBusy}
+                    onClick={() => void auth.sendCode(auth.challengePhone)}
+                  >
+                    {auth.resendIn > 0 ? `${t.resendIn} ${auth.resendIn}s` : t.resendCode}
+                  </button>
+                  <button
+                    className="ghost-button"
+                    type="button"
+                    onClick={() => {
+                      auth.changePhone()
+                      setCode('')
+                    }}
+                  >
+                    {t.changePhone}
+                  </button>
+                </div>
+              </div>
             </>
           )}
         </form>
@@ -236,93 +265,119 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
         <form className="checkout-form" onSubmit={submitDetails}>
           <p className="checkout-intro">{t.detailsIntro}</p>
 
-          <label htmlFor="checkout-name">{t.nameLabel}</label>
-          <input
-            id="checkout-name"
-            autoComplete="name"
-            placeholder={t.namePlaceholder}
-            value={profile.name}
-            onChange={(event) => update({ name: event.target.value })}
-            maxLength={200}
-            required
-          />
+          <section className="checkout-section">
+            <h3 className="checkout-section-title">{t.reviewCustomer}</h3>
+            <div className="checkout-field">
+              <label htmlFor="checkout-name">{t.nameLabel}</label>
+              <input
+                id="checkout-name"
+                autoComplete="name"
+                placeholder={t.namePlaceholder}
+                value={profile.name}
+                onChange={(event) => update({ name: event.target.value })}
+                maxLength={200}
+                required
+              />
+            </div>
 
-          <label htmlFor="checkout-verified-phone">{t.verifiedPhone}</label>
-          <input id="checkout-verified-phone" value={auth.verifiedPhone || '—'} readOnly />
-          <p className="checkout-hint">{t.verifiedPhoneNote}</p>
-          <button className="continue-shopping" type="button" onClick={() => setStep('otp')}>
-            {t.changePhone}
-          </button>
+            <div className="checkout-field">
+              <label htmlFor="checkout-verified-phone">{t.verifiedPhone}</label>
+              <div className="checkout-field-inline">
+                <input id="checkout-verified-phone" value={auth.verifiedPhone || '—'} readOnly aria-readonly="true" />
+                <button className="checkout-field-action" type="button" onClick={() => setStep('otp')}>
+                  {t.editLabel}
+                </button>
+              </div>
+              <p className="checkout-hint is-plain">{t.verifiedPhoneNote}</p>
+            </div>
+          </section>
 
-          <label htmlFor="checkout-region">{t.regionLabel}</label>
-          <select
-            id="checkout-region"
-            value={profile.region}
-            onChange={(event) => update({ region: event.target.value })}
-            required
-          >
-            <option value="">{t.regionPlaceholder}</option>
-            {MYANMAR_REGIONS.map((region) => (
-              <option key={region.code} value={region.value}>
-                {region[language]}
-              </option>
-            ))}
-          </select>
+          <section className="checkout-section">
+            <h3 className="checkout-section-title">{t.detailsTitle}</h3>
+            <div className="checkout-field-row">
+              <div className="checkout-field">
+                <label htmlFor="checkout-region">{t.regionLabel}</label>
+                <select
+                  id="checkout-region"
+                  value={profile.region}
+                  onChange={(event) => update({ region: event.target.value })}
+                  required
+                >
+                  <option value="">{t.regionPlaceholder}</option>
+                  {MYANMAR_REGIONS.map((region) => (
+                    <option key={region.code} value={region.value}>
+                      {region[language]}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <label htmlFor="checkout-township">{t.townshipLabel}</label>
-          <input
-            id="checkout-township"
-            autoComplete="address-level3"
-            placeholder={t.townshipPlaceholder}
-            value={profile.township}
-            onChange={(event) => update({ township: event.target.value })}
-            maxLength={120}
-            required
-          />
-          <p className="checkout-hint">{t.townshipHint}</p>
-
-          <fieldset className="checkout-options">
-            <legend>{t.deliveryTitle}</legend>
-            {[
-              { id: 'direct_delivery' as const, label: t.deliveryDirect, text: t.deliveryDirectText, Icon: Truck },
-              { id: 'bus_gate' as const, label: t.deliveryBusGate, text: t.deliveryBusGateText, Icon: MapPin },
-              { id: 'consult' as const, label: t.deliveryConsult, text: t.deliveryConsultText, Icon: CreditCard },
-            ].map((option) => (
-              <label key={option.id} className={profile.choice === option.id ? 'is-selected' : ''}>
+              <div className="checkout-field">
+                <label htmlFor="checkout-township">{t.townshipLabel}</label>
                 <input
-                  type="radio"
-                  name="delivery-choice"
-                  value={option.id}
-                  checked={profile.choice === option.id}
-                  onChange={() => update({ choice: option.id })}
+                  id="checkout-township"
+                  autoComplete="address-level3"
+                  placeholder={t.townshipPlaceholder}
+                  value={profile.township}
+                  onChange={(event) => update({ township: event.target.value })}
+                  maxLength={120}
+                  required
                 />
-                <span className="checkout-option-name">
-                  <option.Icon size={16} aria-hidden="true" /> {option.label}
-                </span>
-                <small className="checkout-option-note">{option.text}</small>
-              </label>
-            ))}
-          </fieldset>
-          <p className="checkout-hint">{t.deliveryDetailsNote}</p>
+                <p className="checkout-hint is-plain">{t.townshipHint}</p>
+              </div>
+            </div>
 
-          <label htmlFor="checkout-note">{t.noteLabel}</label>
-          <textarea
-            id="checkout-note"
-            rows={2}
-            maxLength={500}
-            placeholder={t.notePlaceholder}
-            value={profile.note}
-            onChange={(event) => update({ note: event.target.value })}
-          />
+            <fieldset className="checkout-options">
+              <legend>{t.deliveryTitle}</legend>
+              {[
+                { id: 'direct_delivery' as const, label: t.deliveryDirect, text: t.deliveryDirectText, Icon: Truck },
+                { id: 'bus_gate' as const, label: t.deliveryBusGate, text: t.deliveryBusGateText, Icon: MapPin },
+                { id: 'consult' as const, label: t.deliveryConsult, text: t.deliveryConsultText, Icon: CreditCard },
+              ].map((option) => (
+                <label key={option.id} className={profile.choice === option.id ? 'is-selected' : ''}>
+                  <input
+                    type="radio"
+                    name="delivery-choice"
+                    value={option.id}
+                    checked={profile.choice === option.id}
+                    onChange={() => update({ choice: option.id })}
+                  />
+                  <span className="checkout-option-body">
+                    <span className="checkout-option-name">
+                      <option.Icon size={15} aria-hidden="true" /> {option.label}
+                    </span>
+                    <small className="checkout-option-note">{option.text}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="checkout-hint is-plain">{t.deliveryDetailsNote}</p>
+          </section>
+
+          <section className="checkout-section">
+            <div className="checkout-field">
+              <label htmlFor="checkout-note">{t.noteLabel}</label>
+              <textarea
+                id="checkout-note"
+                rows={2}
+                maxLength={500}
+                placeholder={t.notePlaceholder}
+                value={profile.note}
+                onChange={(event) => update({ note: event.target.value })}
+              />
+            </div>
+          </section>
 
           {formError && (
             <p className="checkout-error" role="alert">
               {formError}
             </p>
           )}
-          <button className="checkout-button" type="submit">
-            {t.continueToReview} <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          <div className="checkout-actions">
+            <button className="checkout-button" type="submit">
+              {t.continueToReview} <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
         </form>
       )}
 
@@ -393,12 +448,16 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
             </p>
           )}
 
-          <button className="checkout-button" type="button" onClick={() => void placeOrder()} disabled={isSubmitting}>
-            {isSubmitting ? t.placingOrder : t.placeOrder} <ArrowRight size={16} aria-hidden="true" />
-          </button>
-          <button className="continue-shopping" type="button" disabled={isSubmitting} onClick={() => setStep('details')}>
-            {t.back}
-          </button>
+          <div className="checkout-actions">
+            <button className="checkout-button" type="button" onClick={() => void placeOrder()} disabled={isSubmitting}>
+              {isSubmitting ? t.placingOrder : t.placeOrder} <ArrowRight size={16} aria-hidden="true" />
+            </button>
+            <div className="checkout-actions-row">
+              <button className="ghost-button" type="button" disabled={isSubmitting} onClick={() => setStep('details')}>
+                {t.back}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

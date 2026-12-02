@@ -254,6 +254,18 @@ const my = {
   orderSavedNote: 'အော်ဒါကို ဆာဗာတွင် သိမ်းဆည်းပြီးမှ Viber ဖွင့်ရန် လင့်ခ် ပြသပါသည်။',
   viewOrders: 'အော်ဒါများ ကြည့်ရန်',
 
+  /* pay slip + stepper */
+  paySlipTitle: 'ငွေချေစာမှတ်တမ်း',
+  downloadPaySlip: 'ငွေချေစာမှတ်တမ်း ဒေါင်းလုဒ်',
+  downloadingPaySlip: 'ဒေါင်းလုဒ် လုပ်နေသည်…',
+  paySlipDownloaded: 'ငွေချေစာမှတ်တမ် ဒေါင်းလုဒ် ပြီးပါပြီ။',
+  paySlipError: 'ငွေချေစာမှတ်တမ် ဒေါင်းလုဒ် မလုပ်နိုင်ပါ။ ထပ်စမ်းပါ။',
+  paySlipSaveNote: 'ဒေါင်းလုဒ်လုပ်ထားသော ပုံကို Viber မှ ဆိုင်သို့ ပို့နိုင်ပါသည်။',
+  statusTitle: 'အခြေအနေ',
+  editLabel: 'ပြောင်းရန်',
+  stepProgress: 'အဆင့် {current} / {total}',
+  orderSummaryTitle: 'အော်ဒါ အကျဉ်းချုပ်',
+
   /* orders & after-sales */
   ordersTitle: 'သင့်အော်ဒါများ',
   ordersIntro: 'ဖုန်းနံပါတ် အတည်ပြုထားပါက ဆာဗာတွင် သိမ်းထားသော အော်ဒါအားလုံးကို ဤနေရာတွင် ကြည့်နိုင်ပါသည်။ အကောင့်မဝင်ထားပါက ဤစက်ပစ္စည်းတွင် သိမ်းထားသော အော်ဒါများကို ပြပါသည်။',
@@ -653,6 +665,16 @@ const en: Dictionary = {
   orderSavedNote: 'The Viber link appears only after the order has been saved on the server.',
   viewOrders: 'View my orders',
   deliveryConfirmNotice: 'Delivery details and charges are confirmed on Viber.',
+  paySlipTitle: 'Pay slip',
+  downloadPaySlip: 'Download pay slip',
+  downloadingPaySlip: 'Preparing the file…',
+  paySlipDownloaded: 'The pay slip was downloaded.',
+  paySlipError: 'The pay slip could not be downloaded. Please try again.',
+  paySlipSaveNote: 'Send the downloaded image to the shop on Viber.',
+  statusTitle: 'Status',
+  editLabel: 'Change',
+  stepProgress: 'Step {current} of {total}',
+  orderSummaryTitle: 'Order summary',
 
   ordersTitle: 'My orders',
   ordersIntro: 'Once your phone number is verified, every order saved on the server appears here. While signed out, only the orders stored on this device are shown.',

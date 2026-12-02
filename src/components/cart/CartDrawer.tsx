@@ -36,7 +36,7 @@ export function CartDrawer() {
 
   if (!isOpen) return null
 
-  const title = cart.view === 'done' ? t.doneTitle : cart.view === 'checkout' ? t.checkoutTitle : t.cartTitle
+  const title = cart.view === 'done' ? t.paySlipTitle : cart.view === 'checkout' ? t.checkoutTitle : t.cartTitle
 
   const close = () => {
     closeCart()
