@@ -4,7 +4,6 @@ import {
   Bike,
   Briefcase,
   Check,
-  Headphones,
   Lightbulb,
   Lock,
   PackageCheck,
@@ -27,7 +26,7 @@ import { ErrorState, ProductGridSkeleton } from '../components/common/States'
 const HERO_IMAGES = ['photo-1558981806-ec527fa84c39', 'photo-1558981403-c5f9899a28bc', 'photo-1558981782-8d4c5fbaa1b7']
 const FALLBACK_BRANDS = ['HJC', 'OXFORD', 'GIVI', 'MOTUL', 'PUIG', 'KAPPA', 'MAXX']
 const CATEGORY_ICONS = [Shield, Shirt, Briefcase, Lightbulb, Smartphone, Lock, Sparkles, Wrench]
-const BENEFIT_ICONS = [Truck, Zap, PackageCheck, Check, Headphones]
+const BENEFIT_ICONS = [Truck, Zap, PackageCheck, Check]
 
 type HomePageProps = {
   categories: CategoryView[]
@@ -92,11 +91,10 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
           <div className="banner-overlay" />
           <div className="banner-grain" />
           <div className="banner-content" key={activeSlide}>
-            <div className="banner-kicker">
-              <span className="kicker-line" />
+            <span className="banner-kicker">
+              <span className="kicker-line" aria-hidden="true" />
               {t.slideEyebrows[activeSlide]}
-              <span className="kicker-line" />
-            </div>
+            </span>
             <h1>
               {t.slideTitles[activeSlide].split('\n').map((line) => (
                 <span key={line}>{line}</span>
@@ -107,12 +105,7 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
               {t.slideActions[activeSlide]} <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
-          <div className="banner-meta">
-            <span>01 — 03</span>
-            <span>{t.heroMeta}</span>
-            <span>EST. MMXX</span>
-          </div>
-          <div className="slide-controls">
+          <div className="banner-dots">
             {t.slideEyebrows.map((label, index) => (
               <button
                 key={label}
@@ -121,10 +114,7 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
                 onClick={() => setActiveSlide(index)}
                 aria-label={label}
                 aria-pressed={index === activeSlide}
-              >
-                <span>{label}</span>
-                <i />
-              </button>
+              />
             ))}
           </div>
         </section>
@@ -138,12 +128,10 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
             {BENEFIT_ICONS.map((Icon, index) => (
               <div className="benefit-row" key={t.benefits[index]}>
                 <span className="benefit-icon">
-                  <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                 </span>
-                <div>
-                  <h3>{t.benefits[index]}</h3>
-                  <p>{t.benefitText[index]}</p>
-                </div>
+                <h3>{t.benefits[index]}</h3>
+                <p>{t.benefitText[index]}</p>
               </div>
             ))}
           </div>

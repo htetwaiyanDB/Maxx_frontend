@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from 'react'
-import { ArrowRight, ChevronDown, Heart, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Heart, LayoutGrid, Menu, Phone, Search, ShoppingCart, UserRound, X } from 'lucide-react'
 import { categoryLabel } from '../../i18n'
 import { interceptNavigation, navigate } from '../../lib/router'
+import { supportTelLink } from '../../lib/support'
 import type { CategoryView } from '../../types/maxx'
 import { useCart } from '../../contexts/CartContext'
 import { useLanguage } from '../../contexts/LanguageContext'
@@ -26,23 +27,22 @@ export function UtilityBar() {
   return (
     <div className="utility-bar">
       <div className="page-width utility-inner">
-        <p>
-          <span className="live-dot" aria-hidden="true" /> <strong>{t.hotline}</strong>&nbsp; {t.hotlineNumber}
-          <span className="utility-sep">|</span>
+        <p className="utility-contact">
+          <Phone size={13} className="utility-phone-icon" aria-hidden="true" />
+          <a className="utility-phone" href={supportTelLink} aria-label={`${t.hotline} ${t.hotlineNumber}`}>
+            {t.hotlineNumber}
+          </a>
+          <span className="utility-sep" aria-hidden="true">
+            ·
+          </span>
           <span className="utility-hours">{t.hours}</span>
         </p>
-        <nav aria-label={t.contact}>
+        <nav aria-label={t.utilityLinks}>
           <a href="/track" onClick={link('/track')}>
             {t.trackOrder}
           </a>
-          <a href="/about" onClick={link('/about')}>
-            {t.about}
-          </a>
           <a href="/contact" onClick={link('/contact')}>
             {t.contact}
-          </a>
-          <a href="/faq" onClick={link('/faq')}>
-            {t.faqs}
           </a>
           <button
             className="language-toggle"
@@ -104,7 +104,7 @@ export function SiteHeader({
             onClick={() => setCategoryOpen((open) => !open)}
             aria-expanded={categoryOpen}
           >
-            <Menu size={17} aria-hidden="true" />
+            <LayoutGrid size={17} aria-hidden="true" />
             <span>{selected ? categoryLabel(selected.name, language) : t.categories}</span>
             <ChevronDown size={15} className="category-chevron" aria-hidden="true" />
           </button>
