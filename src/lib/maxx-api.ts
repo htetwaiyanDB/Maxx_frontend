@@ -507,9 +507,14 @@ export type StoreProduct = {
  * The first field set is what the storefront needs (stock, SKU, options).
  * Medusa rejects unknown `+field` selectors, so a 400 falls back to the older,
  * smaller field set that the previous storefront used successfully.
+ *
+ * `categories` and `images` need `*`, not `+`: `+categories` is accepted but
+ * resolves to an empty list, which is how every product reached the UI without
+ * its category or photo. `*` selects the relation itself (with `url`), so the
+ * product card has something to render and the brand/category line is filled in.
  */
 const PRODUCT_FIELDS =
-  '*variants.calculated_price,+variants.inventory_quantity,+variants.sku,+variants.options,+metadata,+tags,+categories,+images,+options'
+  '*variants.calculated_price,+variants.inventory_quantity,+variants.sku,+variants.options,+metadata,+tags,*categories,*images,+options'
 const PRODUCT_FIELDS_FALLBACK = '*variants.calculated_price,+variants.inventory_quantity,+metadata,+tags'
 
 async function getProductsWithFields<T>(path: string): Promise<T> {

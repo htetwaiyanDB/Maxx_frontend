@@ -1,0 +1,9 @@
+# Keep shell scripts LF so they run on the Linux server as-is (a CRLF checkout
+# fails with "/usr/bin/env: 'bash\r': No such file or directory").
+*.sh text eol=lf
+docker/deploy.sh text eol=lf
+
+# nginx/docker config: LF as well.
+Dockerfile text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf

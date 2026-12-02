@@ -1,0 +1,78 @@
+# ---------------------------------------------------------------------------
+# MAXX Moto storefront — self-hosted container
+#
+#   docker compose up -d --build     # build + start
+#   docker compose logs -f web       # nginx access log (stdout)
+#   ./docker/deploy.sh               # rebuild, restart, prune the old image/cache
+#
+# Vite inlines VITE_* at build time, so the values below are build args, not
+# runtime env: change one -> `docker compose build` -> `docker compose up -d`.
+# Substitution order: shell env > .env in this directory > default below.
+# ---------------------------------------------------------------------------
+name: maxx-storefront
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_MEDUSA_BACKEND_URL: ${VITE_MEDUSA_BACKEND_URL:-https://apimedusa.winterarc.asia}
+        VITE_MEDUSA_PUBLISHABLE_KEY: ${VITE_MEDUSA_PUBLISHABLE_KEY:-pk_24a9930319c7972857ec76bc441a0088526cfb83e3ccc8b7414e5930e751104a}
+        VITE_SUPPORT_PHONE: ${VITE_SUPPORT_PHONE:-+959974880709}
+    image: maxx-storefront:${TAG:-latest}
+    container_name: maxx-storefront
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+    # ---- hard resource ceiling ------------------------------------------------
+    # nginx serving pre-compressed static files needs a few MB of RSS and no CPU
+    # between requests, so these limits are already generous. Lower them on a
+    # tiny VPS (cpus: "0.25" / mem_limit: 64m) or raise memory only if you add a
+    # real backend proxy to this container.
+    cpus: "0.50"            # = 50% of one core (cgroup cpu.max quota)
+    mem_limit: 128m         # hard cap; the container is OOM-killed above this
+    mem_reservation: 32m    # soft target, keeps the host from swapping it out
+    mem_swappiness: 0
+    pids_limit: 64          # nginx = 1 master + 1 worker; blocks fork bombs
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 1024
+
+    # ---- no state on the server's disk --------------------------------------
+    # Read-only root filesystem: nothing nginx (or an attacker) writes survives
+    # a restart. Everything that needs a writable path is a tmpfs, so the
+    # in-container caches are discarded on every recreate instead of piling up
+    # in /var/lib/docker. The only persistent artefacts are the image itself and
+    # the rotated log files below.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=8m
+
+    # ---- container hardening ------------------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - NET_RAW
+      - SYS_ADMIN
+      - MKNOD
+      - SETFCAP
+      - AUDIT_WRITE
+
+    # ---- log rotation (the other thing that fills a server) -----------------
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    stop_grace_period: 10s

@@ -84,6 +84,11 @@ src/
   checkout.css            # cart/checkout styles (existing design system)
 index.html                # HTML shell, fonts, meta tags
 scripts/                  # smoke harnesses used by npm run test:logic / test:render
+Dockerfile                # multi-stage build: node:22 build stage -> nginx:1.27 runtime
+docker-compose.yml        # run config: CPU/RAM limits, read-only rootfs, tmpfs, log rotation
+docker/nginx.conf         # memory-tuned nginx main config (1 worker, gzip, no disk cache)
+docker/default.conf       # :8080 server, SPA fallback, cache headers, /healthz
+docker/deploy.sh          # build + restart + prune old images / BuildKit cache
 ```
 
 ## Backend expectations
@@ -99,6 +104,112 @@ Known missing backend endpoints (order history, single order read, motorcycle mo
 voucher preview, tier listing, township data, wishlist, profile update, refunds) are
 listed with expected contracts in `API_INTEGRATION_GAP_REPORT.md` and
 `BACKEND_CHANGES_REQUIRED.md`. Nothing is faked in the UI.
+
+## Running in Docker (self-hosted)
+
+The repo ships a production container: a multi-stage `Dockerfile` (Node build →
+nginx runtime), `docker/nginx.conf`, `docker/default.conf`, `docker-compose.yml`
+and `docker/deploy.sh`.
+
+| Item | Value |
+| --- | --- |
+| Build stage | `node:22-alpine`, `npm ci` + `tsc -b && vite build`, Node heap capped at 768 MB |
+| Runtime stage | `nginx:1.27-alpine` + `dist/` only — no Node, no `node_modules`, no npm/build cache (~45 MB) |
+| Port | `8080` in the container, `APP_PORT` on the host (default `8080`) |
+| CPU / RAM ceiling | `0.50` CPU / `128 MB` (`cpus` + `mem_limit`, hard cgroup limits) |
+| Filesystem | read-only rootfs; nginx temp dirs and pid live in `tmpfs` → nothing is cached on the server disk |
+| Logs | stdout/stderr, rotated by the `json-file` driver (10 MB × 3) |
+| Health | `GET /healthz` (also drives `docker compose ps` / restarts) |
+
+```bash
+# build + start (values come from .env, falling back to the Dockerfile defaults)
+docker compose up -d --build
+docker compose ps                        # STATUS should become "healthy"
+curl -s http://localhost:8080/healthz    # -> ok
+
+# rebuild after a code change, then remove the previous image + old build cache
+./docker/deploy.sh                        # or: bash docker/deploy.sh
+
+# logs (nothing is written to the host disk)
+docker compose logs -f web
+```
+
+`VITE_*` values are inlined into the bundle **at build time**, so changing the
+backend URL or the publishable key needs a rebuild, not a restart:
+
+```bash
+VITE_MEDUSA_BACKEND_URL=https://api.example.com VITE_MEDUSA_PUBLISHABLE_KEY=pk_… \
+  docker compose build --no-cache && docker compose up -d
+```
+
+### CPU / memory limits
+
+`docker-compose.yml` sets the ceilings; serving ~100 kB gzipped static files uses
+well under 20 MB of RSS and no CPU between requests, so the defaults are generous.
+Tune them there (or per run):
+
+```bash
+docker run -d --name maxx-storefront -p 8080:8080 \
+  --cpus 0.5 --memory 128m --memory-swap 128m \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+  --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=8m \
+  --restart unless-stopped maxx-storefront:latest
+```
+
+- `--cpus 0.5` = 50 % of one core. `mem_limit` is a hard cap: past it the kernel
+  OOM-kills the container (and `restart: unless-stopped` brings it back).
+- `mem_reservation: 32m` is the soft target the host reclaims toward first.
+- The build stage is capped too (`NODE_OPTIONS=--max-old-space-size=768`), so a
+  `docker compose build` cannot exhaust the server's RAM.
+- On a 512 MB VPS use `cpus: "0.25"` / `mem_limit: 64m`; nginx does not need more.
+
+### Why a deploy is never served from an old cache
+
+| Path | `Cache-Control` | Why |
+| --- | --- | --- |
+| `/`, every SPA route, `index.html` | `no-store, no-cache, must-revalidate` | `index.html` is the only file that references the current asset hashes — caching it is what keeps users on an old build |
+| `/assets/*` (`index-<hash>.js/css`) | `public, max-age=31536000, immutable` | content-hashed names, so an old URL is never rewritten |
+| `/healthz` | not logged, not cached | probe endpoint |
+
+Container-side nothing survives a recreate either: the root filesystem is
+read-only, nginx's `client_body_temp`/`proxy_temp`/pid are on `tmpfs`, and the
+image itself is rebuilt from a fresh build stage.
+
+On the server, `docker/deploy.sh` also cleans the two things that silently grow:
+
+```bash
+./docker/deploy.sh                  # dangling images + builder cache older than 7 days
+CACHE_TTL=24h ./docker/deploy.sh    # more aggressive
+KEEP_BUILD_CACHE=0 ./docker/deploy.sh   # drop the whole BuildKit cache
+./docker/deploy.sh --cleanup-only   # prune only, site keeps running
+docker system df                    # what images/cache/volumes cost
+```
+
+No bash on the host (plain Windows / Docker Desktop)? The same steps in PowerShell:
+
+```powershell
+docker compose build --pull; docker compose up -d --remove-orphans
+docker image prune -f
+docker builder prune -f --filter "until=168h"
+docker system df
+```
+
+`docker image prune -f` only removes *dangling* (untagged) images, so the previous
+build of this project disappears while tagged images stay. Add `docker builder prune -a -f`
+when the build cache itself has to go.
+
+### Backend CORS for the container
+
+The container is served from its own origin, so it must be allowed by the Medusa
+backend (`STORE_CORS`, `AUTH_CORS` in the backend env), e.g.:
+
+```
+STORE_CORS=http://localhost:8080,https://shop.example.com
+AUTH_CORS=http://localhost:8080,https://shop.example.com
+```
+
+Then restart the Medusa process. TLS/HTTP→HTTPS redirection belongs in the
+reverse proxy in front of the container (nginx speaks plain HTTP on `8080`).
 
 ## Deploying to Netlify
 

@@ -1,0 +1,32 @@
+# Keep the build context tiny and deterministic. Everything the image needs is
+# listed positively in the Dockerfile (package*.json, tsconfig*, vite/postcss/
+# tailwind configs, index.html, src/, docker/), so excluding the rest also
+# means a stale local file can never leak into a build.
+
+# dependencies / build output
+node_modules/
+dist/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# environment files: VITE_* come from --build-arg, never from a local .env
+.env
+.env.*
+!.env.example
+
+# vcs, editors, os noise
+.git/
+.gitignore
+.vscode/
+.DS_Store
+Thumbs.db
+
+# docs and reports
+*.md
+netlify.toml
+
+# ad-hoc local scripts / archives / test bundles
+src.zip
+tmp-probe-*.cjs
+scripts/.tmp/
