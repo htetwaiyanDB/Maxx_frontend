@@ -221,10 +221,13 @@ docker compose -f docker-compose.prod.yml logs -f web     # access log
 ```
 
 `./docker/install-server.sh` is idempotent: it installs
-`docker/ecom.winterarc.asia.conf`, reloads nginx, and only calls `certbot` when
-`/etc/letsencrypt/live/ecom.winterarc.asia` does not exist yet. Renewal needs no
-extra work — the host's `certbot.timer` renews every certificate twice a day and
-reloads nginx afterwards.
+`docker/ecom.winterarc.asia.conf` **only if the site is not installed yet**,
+reloads nginx, and only calls `certbot` when
+`/etc/letsencrypt/live/ecom.winterarc.asia` does not exist yet. It never
+overwrites the certbot-managed file (that would delete the `listen 443` /
+`ssl_certificate` block) unless `FORCE=1` is passed. Renewal needs no extra work
+— the host's `certbot.timer` renews every certificate twice a day and reloads
+nginx afterwards.
 
 Prerequisites outside this repo:
 

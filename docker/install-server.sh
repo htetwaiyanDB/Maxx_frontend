@@ -15,6 +15,8 @@
 #   DOMAIN=ecom.winterarc.asia   hostname to serve (also picks docker/<domain>.conf)
 #   APP_PORT=8080                loopback port the container is published on
 #   CERTBOT_EMAIL=...            account e-mail (only used for a fresh account)
+#   FORCE=1                      re-install the site template, discarding the
+#                                certbot-managed TLS block (rarely wanted)
 #
 # TLS renewal is already handled by the host: certbot.timer runs `certbot renew`
 # twice a day for every certificate in /etc/letsencrypt/renewal, and certbot's
@@ -57,10 +59,22 @@ curl -fsS -m 2 "http://127.0.0.1:${APP_PORT}/healthz" >/dev/null 2>&1 \
   || die "nothing answering on 127.0.0.1:${APP_PORT} — start it with: docker compose -f docker-compose.prod.yml up -d"
 
 # ---------------------------------------------------------------------------
-# 2. Install the nginx site (HTTP only on first run; certbot adds the 443 block)
+# 2. Install the nginx site
+#
+#    The template in this repo is the pre-certbot version (HTTP only): certbot
+#    --nginx APPENDS the listen 443 / ssl_certificate / redirect block to the
+#    installed file. Copying the template over an existing file would therefore
+#    delete the certificate configuration, so it is only installed when it is not
+#    there yet. Pass FORCE=1 to overwrite deliberately (then re-run
+#    `certbot --nginx -d $DOMAIN --redirect` to put the TLS block back).
 # ---------------------------------------------------------------------------
-log "Installing $SITE_AVAIL"
-install -m 0644 "$SITE_SRC" "$SITE_AVAIL"
+if [ -f "$SITE_AVAIL" ] && [ "${FORCE:-0}" != "1" ]; then
+  log "Keeping the installed site config (certbot manages its TLS block)"
+  echo "$SITE_AVAIL"
+else
+  log "Installing $SITE_AVAIL"
+  install -m 0644 "$SITE_SRC" "$SITE_AVAIL"
+fi
 ln -sfn "$SITE_AVAIL" "$SITE_ENABLED"
 mkdir -p /var/www/certbot
 
