@@ -3315,6 +3315,7 @@ html[lang='my'] .order-card header span {
   .filter-advanced {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .catalog-intro {
     display: none;
   }
@@ -3367,6 +3368,230 @@ html[lang='my'] .order-card header span {
   }
   .order-stage {
     font-size: 10px;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Hero: split grid — slider on the left, two stacked promos on the right.
+
+   Sizing: 2fr / 1fr on desktop ≈ 67% + 33%, so the hero shares the exact same
+   .page-width column (and gutters) as the four promise cards below it.
+   --------------------------------------------------------------------------- */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  /* slider + promo rail share one row (equal heights), promise cards below.
+     The category panel is hidden for this layout, but if it is ever switched
+     back on it falls back to its own full-width row instead of breaking. */
+  grid-template-areas:
+    'banner rail'
+    'benefits benefits';
+  align-items: stretch;
+  gap: 16px;
+  margin-top: 20px;
+  min-height: 0;
+}
+.hero-grid > .category-panel {
+  grid-column: 1 / -1;
+}
+.hero-grid > .hero-banner {
+  grid-area: banner;
+  min-width: 0;
+}
+.hero-grid > .hero-rail {
+  grid-area: rail;
+}
+.hero-grid > .benefits-panel {
+  grid-area: benefits;
+}
+
+/* left: the slider keeps its overlay/content stack, just a touch shorter */
+.hero-banner {
+  min-height: 372px;
+  background-color: #0b141a;
+}
+.banner-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* keeps the bike in frame once the column narrows to ~2/3 width */
+  object-position: 62% 50%;
+  animation: banner-photo-in 0.5s ease-out;
+}
+@keyframes banner-photo-in {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.banner-overlay {
+  z-index: 1;
+}
+.banner-grain {
+  z-index: 2;
+}
+.banner-content {
+  z-index: 3;
+}
+.banner-dots {
+  z-index: 4;
+}
+
+/* right rail: two cards, each half the slider height */
+.hero-rail {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.hero-promo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 18px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0f172a;
+  color: #fff;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.hero-promo:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px #0f172a26;
+}
+.hero-promo-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.5s ease;
+}
+.hero-promo:hover .hero-promo-photo {
+  transform: scale(1.05);
+}
+.hero-promo-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+      to top,
+      rgba(8, 16, 23, 0.96) 0%,
+      rgba(8, 16, 23, 0.78) 48%,
+      rgba(8, 16, 23, 0.3) 100%
+    ),
+    linear-gradient(105deg, rgba(8, 16, 23, 0.72) 0%, rgba(8, 16, 23, 0) 62%);
+}
+.hero-promo-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+}
+.hero-promo-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.9;
+  color: #e2e8f2;
+}
+.hero-promo strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 16px rgba(2, 6, 23, 0.4);
+}
+.hero-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: #fff;
+}
+.hero-promo-cta svg {
+  transition: transform 0.2s ease;
+}
+.hero-promo:hover .hero-promo-cta svg {
+  transform: translateX(3px);
+}
+
+/* Myanmar script needs looser leading so vowel/tone marks never clip */
+html[lang='my'] .hero-promo-kicker {
+  letter-spacing: 0.02em;
+  line-height: 2;
+}
+html[lang='my'] .hero-promo strong {
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+html[lang='my'] .hero-promo-cta {
+  line-height: 1.9;
+}
+
+/* hero split grid — tablet: slider back to full width, the two cards side by side */
+@media (max-width: 1024px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'banner'
+      'rail'
+      'benefits';
+  }
+  .hero-banner {
+    min-height: 380px;
+  }
+  .banner-photo {
+    object-position: 58% 50%;
+  }
+  .hero-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .hero-promo {
+    min-height: 178px;
+  }
+}
+
+/* hero split grid — phone: slider only. The two promo cards are hidden here:
+   stacked vertically they pushed the promise cards a full screen down, and the
+   slider already carries the primary shop CTA. The 'rail' area is dropped from
+   the template too, otherwise the empty row would add a stray 12px gap. */
+@media (max-width: 700px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'banner'
+      'benefits';
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .hero-banner {
+    min-height: 340px;
+  }
+  .hero-rail {
+    display: none;
   }
 }
 

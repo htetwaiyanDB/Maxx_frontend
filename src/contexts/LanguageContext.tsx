@@ -14,8 +14,8 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 const TITLES: Record<Language, string> = {
-  my: 'MAXX Moto — ဆိုင်ကယ်အသုံးအဆောင်များ',
-  en: 'MAXX Moto — Motorcycle parts & accessories',
+  my: 'Maxx Moto',
+  en: 'Maxx Moto',
 }
 
 /** Burmese is the default; the choice is persisted so a refresh keeps it. */

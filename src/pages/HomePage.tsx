@@ -23,7 +23,14 @@ import { useLanguage } from '../contexts/LanguageContext'
 import { ProductGrid } from '../components/product/ProductCard'
 import { ErrorState, ProductGridSkeleton } from '../components/common/States'
 
-const HERO_IMAGES = ['photo-1558981806-ec527fa84c39', 'photo-1558981403-c5f9899a28bc', 'photo-1558981782-8d4c5fbaa1b7']
+const HERO_IMAGES = ['photo-1558981806-ec527fa84c39', 'photo-1558981403-c5f9899a28bc', 'photo-1558981359-219d6364c9c8']
+/**
+ * Right-rail promos reuse the hero shoot with a tighter crop: the narrow cards
+ * have their own art direction, but no new (and unverifiable) image ids.
+ */
+const PROMO_IMAGES = [HERO_IMAGES[1], HERO_IMAGES[2]]
+const heroPhoto = (id: string, width: number) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
 const FALLBACK_BRANDS = ['HJC', 'OXFORD', 'GIVI', 'MOTUL', 'PUIG', 'KAPPA', 'MAXX']
 const CATEGORY_ICONS = [Shield, Shirt, Briefcase, Lightbulb, Smartphone, Lock, Sparkles, Wrench]
 const BENEFIT_ICONS = [Truck, Zap, PackageCheck, Check]
@@ -83,11 +90,14 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
           </a>
         </aside>
 
-        <section
-          className="hero-banner"
-          style={{ backgroundImage: `url(https://images.unsplash.com/${HERO_IMAGES[activeSlide]}?auto=format&fit=crop&w=1600&q=85)` }}
-          aria-label={t.carouselLabel}
-        >
+        <section className="hero-banner" aria-label={t.carouselLabel}>
+          <img
+            key={activeSlide}
+            className="banner-photo"
+            src={heroPhoto(HERO_IMAGES[activeSlide], 1600)}
+            alt=""
+            decoding="async"
+          />
           <div className="banner-overlay" />
           <div className="banner-grain" />
           <div className="banner-content" key={activeSlide}>
@@ -118,6 +128,50 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
             ))}
           </div>
         </section>
+
+        <aside className="hero-rail" aria-label={t.heroRailLabel}>
+          <a className="hero-promo" href="/products" onClick={go('/products')}>
+            <img
+              className="hero-promo-photo"
+              src={heroPhoto(PROMO_IMAGES[0], 900)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
+            <span className="hero-promo-shade" aria-hidden="true" />
+            <span className="hero-promo-body">
+              <span className="hero-promo-kicker">
+                <span className="kicker-line" aria-hidden="true" />
+                {t.promoBadge}
+              </span>
+              <strong>{t.heroPromoTitle}</strong>
+              <span className="hero-promo-cta">
+                {t.heroPromoCta} <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </span>
+          </a>
+
+          <a className="hero-promo" href="/finder" onClick={go('/finder')}>
+            <img
+              className="hero-promo-photo"
+              src={heroPhoto(PROMO_IMAGES[1], 900)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
+            <span className="hero-promo-shade" aria-hidden="true" />
+            <span className="hero-promo-body">
+              <span className="hero-promo-kicker">
+                <span className="kicker-line" aria-hidden="true" />
+                {t.finder}
+              </span>
+              <strong>{t.heroFinderTitle}</strong>
+              <span className="hero-promo-cta">
+                {t.heroFinderCta} <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </span>
+          </a>
+        </aside>
 
         <aside className="benefits-panel" id="help">
           <div className="benefits-heading">

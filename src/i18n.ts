@@ -85,6 +85,12 @@ const my = {
     'ခရီးရှည်အတွက် ယုံကြည်စိတ်ချရသော ဦးထုပ်၊ လက်အိတ်နှင့် ဝတ်စုံများ။',
   ],
   slideActions: ['အသုံးအဆောင်များ ကြည့်ရန်', 'အိတ်များ ကြည့်ရန်', 'စီးနင်းဝတ်စုံ ကြည့်ရန်'],
+  /* hero right rail: two compact promo cards beside the slider */
+  heroRailLabel: 'အထူးကမ်းလှမ်းချက်များ',
+  heroPromoTitle: '၁၅၀,၀၀၀ ကျပ်အထက် အခမဲ့ ပို့ဆောင်',
+  heroPromoCta: 'ကမ်းလှမ်းချက် ကြည့်ရန်',
+  heroFinderTitle: 'သင့်ဆိုင်ကယ်နှင့် ကိုက်ညီသော ပစ္စည်းများ',
+  heroFinderCta: 'ပစ္စည်း ရှာရန်',
   /* catalog */
   resultsCount: 'ပစ္စည်း {count} မျိုး',
   filters: 'စစ်ထုတ်ရန်',
@@ -502,6 +508,12 @@ const en: Dictionary = {
     'Rider-first helmets, gloves and gear for the miles ahead.',
   ],
   slideActions: ['Shop accessories', 'Shop luggage', 'Shop riding gear'],
+  /* hero right rail: two compact promo cards beside the slider */
+  heroRailLabel: 'Featured offers',
+  heroPromoTitle: 'Free delivery over 150,000 Ks',
+  heroPromoCta: 'Shop the offer',
+  heroFinderTitle: 'Parts that fit your bike',
+  heroFinderCta: 'Find my parts',
 
   resultsCount: '{count} products',
   filters: 'Filters',

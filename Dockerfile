@@ -57,6 +57,8 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
 #    only values Vite can inline.
 COPY tsconfig.json tsconfig.node.json vite.config.ts postcss.config.js tailwind.config.js index.html ./
 COPY src ./src
+# static assets copied verbatim into dist/ by Vite (favicon + apple-touch-icon)
+COPY public ./public
 # `npm run check:env` (scripts/check-env.mjs) is the same guard the Netlify
 # build runs; only that one script is copied, not the whole scripts/ folder.
 COPY scripts/check-env.mjs ./scripts/check-env.mjs
