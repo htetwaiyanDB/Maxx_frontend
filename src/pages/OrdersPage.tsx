@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react'
 import {
   ArrowRight,
+  ImageOff,
   MessageCircle,
   Package,
   Phone,
@@ -38,6 +39,29 @@ import { DispatchPanel } from '../features/orders/DispatchPanel'
 import { OrderTimeline } from '../features/orders/OrderTimeline'
 
 const PAGE_SIZE = 20
+
+function OrderItemThumbnail({ sources }: { sources: (string | null | undefined)[] }) {
+  const [failedSources, setFailedSources] = useState<string[]>([])
+  const imageSrc = [...new Set(sources.filter((value): value is string => Boolean(value)))].find(
+    (source) => !failedSources.includes(source),
+  )
+
+  return (
+    <span className="order-item-thumbnail">
+      {imageSrc ? (
+        <img
+          src={imageSrc}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSources((current) => [...current, imageSrc])}
+        />
+      ) : (
+        <ImageOff size={21} aria-hidden="true" />
+      )}
+    </span>
+  )
+}
 
 /**
  * Status groups the list asks the server for. `GET /store/maxx/orders` accepts a
@@ -654,15 +678,28 @@ function OrderDetailView({
         <section className="order-panel">
           <h2>{t.orderItemsTitle}</h2>
           <ul className="review-lines">
-            {view.items.map((item) => (
-              <li key={item.key}>
-                <span>
-                  {item.title} × {item.quantity}
-                  {item.sku ? ` · SKU ${item.sku}` : ''}
-                </span>
-                <strong>{formatPrice(item.lineTotal)}</strong>
-              </li>
-            ))}
+            {view.items.map((item) => {
+              const catalogProduct =
+                data?.products.find((product) =>
+                  product.variants.some((variant) => variant.sku && variant.sku === item.sku),
+                ) ??
+                data?.products.find(
+                  (product) =>
+                    product.id === item.productId ||
+                    product.variants.some((variant) => variant.id === item.variantId),
+                )
+
+              return (
+                <li className="order-item-row" key={item.key}>
+                  <OrderItemThumbnail sources={[item.thumbnail, ...(catalogProduct?.images ?? [])]} />
+                  <span className="order-line-copy">
+                    <span>{item.title} × {item.quantity}</span>
+                    {item.sku && <small>SKU {item.sku}</small>}
+                  </span>
+                  <strong>{formatPrice(item.lineTotal)}</strong>
+                </li>
+              )
+            })}
           </ul>
 
           <div className="checkout-totals">
