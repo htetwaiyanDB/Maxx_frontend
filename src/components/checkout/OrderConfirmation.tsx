@@ -151,9 +151,12 @@ export function OrderConfirmation({ order, onClose }: OrderConfirmationProps) {
 
       <article className="pay-slip" aria-label={t.paySlipTitle}>
         <header className="pay-slip-head">
-          <div>
-            <span className="pay-slip-brand">MAXX MOTO</span>
-            <span className="pay-slip-brand-sub">MOTORCYCLE PARTS &amp; ACCESSORIES</span>
+          <div className="pay-slip-identity">
+            <img className="pay-slip-logo" src={`${import.meta.env.BASE_URL}maxx-logo.png`} alt="Maxx Moto" />
+            <div>
+              <span className="pay-slip-brand">MAXX MOTO</span>
+              <span className="pay-slip-brand-sub">MOTORCYCLE PARTS &amp; ACCESSORIES</span>
+            </div>
           </div>
           <span className="pay-slip-tag">{t.paySlipTitle}</span>
         </header>

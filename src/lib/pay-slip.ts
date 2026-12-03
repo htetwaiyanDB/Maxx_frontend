@@ -38,8 +38,8 @@ export type PaySlipData = {
 }
 
 const SCALE = 2
-const WIDTH = 700
-const PAD = 40
+const WIDTH = 440
+const PAD = 24
 const CONTENT = WIDTH - PAD * 2
 
 const FONT = '"Noto Sans Myanmar","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif'
@@ -129,7 +129,7 @@ function dashedRule(ctx: CanvasRenderingContext2D, y: number) {
 }
 
 /** The canvas has no `auto` height, so the slip is drawn tall and cropped after. */
-function renderSlip(data: PaySlipData): HTMLCanvasElement {
+function renderSlip(data: PaySlipData, logo: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH * SCALE
   canvas.height = 2000 * SCALE
@@ -143,15 +143,16 @@ function renderSlip(data: PaySlipData): HTMLCanvasElement {
 
   ctx.fillStyle = BRAND
   ctx.fillRect(0, 0, WIDTH, 6)
-  let y = 30
+  let y = 26
+  ctx.drawImage(logo, PAD, 18, 50, 50)
 
-  setFont(ctx, 800, 21)
+  setFont(ctx, 800, 18)
   ctx.fillStyle = INK
-  ctx.fillText(data.brand, PAD, y)
+  ctx.fillText(data.brand, PAD + 62, y)
 
-  setFont(ctx, 700, 8.5)
+  setFont(ctx, 700, 7.5)
   ctx.fillStyle = SOFT
-  ctx.fillText(data.brandSub.toUpperCase(), PAD, y + 27)
+  ctx.fillText(data.brandSub.toUpperCase(), PAD + 62, y + 25)
 
   setFont(ctx, 700, 10)
   const tagWidth = ctx.measureText(data.title).width + 20
@@ -162,7 +163,7 @@ function renderSlip(data: PaySlipData): HTMLCanvasElement {
   ctx.fillStyle = BRAND
   ctx.fillText(data.title, tagX + 10, y + 10)
 
-  y = 84
+  y = 82
   dashedRule(ctx, y)
   y += 16
 
@@ -311,11 +312,20 @@ async function ensureFonts() {
   }
 }
 
+function loadLogo(): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const logo = new Image()
+    logo.onload = () => resolve(logo)
+    logo.onerror = () => reject(new Error('pay-slip-logo-unavailable'))
+    logo.src = `${import.meta.env.BASE_URL}maxx-logo.png`
+  })
+}
+
 /** Draws the slip and hands the PNG to the browser download manager. */
 export async function downloadPaySlipImage(data: PaySlipData): Promise<string> {
   if (typeof document === 'undefined') throw new Error('pay-slip-unsupported')
-  await ensureFonts()
-  const canvas = renderSlip(data)
+  const [logo] = await Promise.all([loadLogo(), ensureFonts()])
+  const canvas = renderSlip(data, logo)
   const blob = await toBlob(canvas)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
