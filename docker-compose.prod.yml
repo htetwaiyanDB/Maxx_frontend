@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# MAXX Moto storefront — production compose file for the winterarc.asia server.
+# MAX-X Moto storefront — production compose file for the winterarc.asia server.
 #
 #   docker compose -f docker-compose.prod.yml up -d --build    # build + start
 #   docker compose -f docker-compose.prod.yml logs -f web      # access log

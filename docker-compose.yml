@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# MAXX Moto storefront — self-hosted container
+# MAX-X Moto storefront — self-hosted container
 #
 #   docker compose up -d --build     # build + start
 #   docker compose logs -f web       # nginx access log (stdout)

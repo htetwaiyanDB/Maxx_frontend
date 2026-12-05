@@ -1,4 +1,4 @@
-# Netlify build configuration for the MAXX Moto storefront (Vite + React SPA).
+# Netlify build configuration for the MAX-X Moto storefront (Vite + React SPA).
 # Without this file Netlify falls back to its defaults, which do not match this
 # project (dist/ publish dir) and do not rewrite deep links to index.html.
 

@@ -79,22 +79,14 @@ export function SiteHeader({
     navigate(to)
   }
 
-  const homeLabel = language === 'my' ? 'Maxx Moto — ပင်မစာမျက်နှာ' : 'Maxx Moto — home'
+  const homeLabel = language === 'my' ? 'MAX-X — ပင်မစာမျက်နှာ' : 'MAX-X — home'
   const selected = categories.find((category) => category.id === selectedCategoryId)
 
   return (
     <header className="site-header">
       <div className="page-width header-inner">
         <a href="/" className="brand" aria-label={homeLabel} onClick={go('/')}>
-          <span className="maxx-mark" aria-hidden="true">
-            <span>MAX</span>
-            <i>X</i>
-            <b />
-          </span>
-          <span className="brand-name">
-            Maxx<span> Moto</span>
-            <small>MOTORCYCLE PARTS &amp; ACCESSORIES</small>
-          </span>
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}max-x-logo-on-light.png`} alt="" />
         </a>
 
         <div className="category-menu-wrap">

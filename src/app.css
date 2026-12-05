@@ -1,4 +1,4 @@
-/* MaxX Moto â€” additions for the catalog, product, checkout and order flows.
+/* MaxX Moto ” additions for the catalog, product, checkout and order flows.
    Built on the existing tokens from styles.css so the visual identity stays. */
 
 :root {
@@ -2009,11 +2009,28 @@
   min-width: 0;
 }
 .pay-slip-logo {
-  width: 38px;
+  width: 96px;
   height: 38px;
-  flex: 0 0 38px;
+  flex: 0 0 96px;
   object-fit: contain;
-  border-radius: 7px;
+}
+
+.brand-logo {
+  display: block;
+  width: 158px;
+  height: auto;
+  aspect-ratio: 1415 / 380;
+  object-fit: contain;
+}
+
+.footer-brand .brand-logo {
+  width: 122px;
+}
+
+@media (max-width: 700px) {
+  .site-header .brand-logo {
+    width: 126px;
+  }
 }
 .pay-slip-brand {
   display: block;

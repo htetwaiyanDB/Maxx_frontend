@@ -144,15 +144,15 @@ function renderSlip(data: PaySlipData, logo: HTMLImageElement): HTMLCanvasElemen
   ctx.fillStyle = BRAND
   ctx.fillRect(0, 0, WIDTH, 6)
   let y = 26
-  ctx.drawImage(logo, PAD, 18, 50, 50)
+  ctx.drawImage(logo, PAD, 25, 110, 30)
 
   setFont(ctx, 800, 18)
   ctx.fillStyle = INK
-  ctx.fillText(data.brand, PAD + 62, y)
+  ctx.fillText(data.brand, PAD + 122, y)
 
   setFont(ctx, 700, 7.5)
   ctx.fillStyle = SOFT
-  ctx.fillText(data.brandSub.toUpperCase(), PAD + 62, y + 25)
+  ctx.fillText(data.brandSub.toUpperCase(), PAD + 122, y + 25)
 
   setFont(ctx, 700, 10)
   const tagWidth = ctx.measureText(data.title).width + 20
@@ -317,7 +317,7 @@ function loadLogo(): Promise<HTMLImageElement> {
     const logo = new Image()
     logo.onload = () => resolve(logo)
     logo.onerror = () => reject(new Error('pay-slip-logo-unavailable'))
-    logo.src = `${import.meta.env.BASE_URL}maxx-logo.png`
+    logo.src = `${import.meta.env.BASE_URL}max-x-logo-on-light.png`
   })
 }
 

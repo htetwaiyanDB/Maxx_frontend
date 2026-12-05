@@ -97,7 +97,7 @@ for (const route of routes) {
   window.location.pathname = route
   try {
     const html = render()
-    const hasShell = html.includes('Maxx') && html.includes('site-header')
+    const hasShell = html.includes('MAX-X') && html.includes('site-header')
     const hasFooter = html.includes('site-footer')
     const hasBurmese = /[\u1000-\u109F]/.test(html)
     // The hotline must always be reachable: E.164 tel: link + the display string.

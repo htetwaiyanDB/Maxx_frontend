@@ -1,5 +1,5 @@
 /**
- * Types for the MaxX Moto storefront.
+ * Types for the MAX-X Moto storefront.
  *
  * Status values are copied verbatim from the backend's `lib/maxx-status.ts` and
  * order fields from `modules/maxx/checkout.ts#toPublicOrder`, so the UI cannot

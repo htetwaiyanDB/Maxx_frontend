@@ -7,7 +7,7 @@
  * Usage:
  *   npm run admin:keys
  *   npm run admin:keys -- --email you@example.com --password 'secret'
- *   npm run admin:keys -- --email ... --password ... --create "MAXX Storefront"
+ *   npm run admin:keys -- --email ... --password ... --create "MAX-X Storefront"
  *   npm run admin:keys -- --json          # machine readable output
  *
  * Credentials can also come from .env / the environment:
@@ -127,7 +127,7 @@ const keys = (list.payload?.api_keys ?? []).filter((key) => key.type !== 'secret
 if (!keys.length) {
   console.log('No publishable key exists on this backend.')
   console.log('Create one with:')
-  console.log('  npm run admin:keys -- --email <email> --password <password> --create "MAXX Storefront"')
+  console.log('  npm run admin:keys -- --email <email> --password <password> --create "MAX-X Storefront"')
   process.exit(1)
 }
 
@@ -162,7 +162,7 @@ const usable = rows.find((row) => row.token && !row.revoked_at)
 if (!usable) {
   fail(
     'no usable publishable key',
-    'Create a fresh one: npm run admin:keys -- --email <email> --password <password> --create "MAXX Storefront"',
+    'Create a fresh one: npm run admin:keys -- --email <email> --password <password> --create "MAX-X Storefront"',
   )
 }
 

@@ -93,10 +93,10 @@ export function OrderConfirmation({ order, onClose }: OrderConfirmationProps) {
     setDownloadNote('')
     try {
       await downloadPaySlipImage({
-        brand: 'MAXX MOTO',
+        brand: 'MAX-X',
         brandSub: 'Motorcycle parts & accessories',
         title: t.paySlipTitle,
-        fileName: `MAXX-${order.display_id}.png`,
+        fileName: `MAX-X-${order.display_id}.png`,
         meta: [
           { label: t.orderNumber, value: order.display_id },
           ...(order.created_at ? [{ label: t.orderDate, value: orderDate }] : []),
@@ -152,9 +152,9 @@ export function OrderConfirmation({ order, onClose }: OrderConfirmationProps) {
       <article className="pay-slip" aria-label={t.paySlipTitle}>
         <header className="pay-slip-head">
           <div className="pay-slip-identity">
-            <img className="pay-slip-logo" src={`${import.meta.env.BASE_URL}maxx-logo.png`} alt="Maxx Moto" />
+            <img className="pay-slip-logo" src={`${import.meta.env.BASE_URL}max-x-logo-on-light.png`} alt="MAX-X" />
             <div>
-              <span className="pay-slip-brand">MAXX MOTO</span>
+              <span className="pay-slip-brand">MAX-X</span>
               <span className="pay-slip-brand-sub">MOTORCYCLE PARTS &amp; ACCESSORIES</span>
             </div>
           </div>

@@ -164,10 +164,11 @@ export function mapStoreProduct(product: StoreProduct): ProductView {
   ]
 
   const brandMetadata = product.metadata?.brand
-  const brand =
+  const rawBrand =
     typeof brandMetadata === 'string' && brandMetadata.trim()
       ? brandMetadata.trim()
-      : product.collection?.title || 'MAXX'
+      : product.collection?.title || 'MAX-X'
+  const brand = /^maxx$/i.test(rawBrand) ? 'MAX-X' : rawBrand
 
   const tags = (product.tags ?? []).map((tag) => tag.value ?? '').filter(Boolean)
   const isBestSeller =

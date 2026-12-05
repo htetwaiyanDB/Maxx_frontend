@@ -30,7 +30,7 @@ export const infoPages: Record<InfoPageId, Record<Language, InfoPageContent>> = 
   about: {
     my: {
       eyebrow: 'ကျွန်ုပ်တို့အကြောင်း',
-      title: 'MaxX Moto',
+      title: 'MAX-X Moto',
       intro:
         'ဆိုင်ကယ်စီးသူများအတွက် ဦးထုပ်၊ အကာအကွယ်၊ အဝတ်အစား၊ အိတ်နှင့် အပိုပစ္စည်းများကို ရွေးချယ်ရောင်းချပေးနေသည့် ဆိုင်ကယ်အသုံးအဆောင် ဆိုင်ဖြစ်ပါသည်။',
       sections: [
@@ -53,7 +53,7 @@ export const infoPages: Record<InfoPageId, Record<Language, InfoPageContent>> = 
     },
     en: {
       eyebrow: 'About us',
-      title: 'MaxX Moto',
+      title: 'MAX-X Moto',
       intro:
         'A motorcycle parts and accessories shop for riders: helmets, protection, riding apparel, luggage and the small parts that keep a bike going.',
       sections: [

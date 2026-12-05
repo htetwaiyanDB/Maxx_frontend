@@ -44,7 +44,7 @@ const my = {
   /* homepage */
   categoryEyebrow: 'သင့်စီးနင်းမှုအတွက်',
   shopCategories: 'ဆိုင်ကယ်အသုံးအဆောင်များ',
-  promise: 'MAXX ၏ ကတိ',
+  promise: 'MAX-X ၏ ကတိ',
   promiseTitle: 'သင့်စီးနင်းမှုအတွက် အကောင်းဆုံး။',
   benefits: ['အခမဲ့ ပို့ဆောင်ခြင်း', 'နေ့ချင်းပြီး ပို့ဆောင်ခြင်း', '၃ ရက်အတွင်း လဲလှယ်နိုင်ခြင်း', 'ပစ္စည်းရောက်မှ ငွေချေခြင်း', 'အကူအညီ လိုပါသလား'],
   benefitText: ['၁၅၀,၀၀၀ ကျပ်နှင့်အထက် အော်ဒါများ*', 'ရန်ကုန်မြို့တွင်း နံနက် ၉:၃၀ မတိုင်မီ အော်ဒါတင်ပါ', 'ချို့ယွင်းပစ္စည်းကို ၃ ရက်အတွင်း လဲလှယ်နိုင်သည်', 'မြို့ပေါင်း ၁၅၀ တွင် ရနိုင်သည်', '၀၉-၉၇၄ ၈၈၀ ၇၀၉ · တနင်္လာ–စနေ၊ ၉–၅ နာရီ'],
@@ -68,7 +68,7 @@ const my = {
   garage: 'ကားဂိုဒေါင်မှ',
   newsletterTitle: 'စီးနင်းမှုကောင်းဖို့ ပစ္စည်းကောင်းလိုသည်။',
   newsletterText: 'ပစ္စည်းအသစ်များ၊ စီးနင်းမှုအကြံပြုချက်များနှင့် အထူးလျှော့ဈေးများ ရယူပါ။',
-  newsletterLabel: 'Maxx သတင်းလွှာ ရယူရန်',
+  newsletterLabel: 'MAX-X သတင်းလွှာ ရယူရန်',
   emailPlaceholder: 'သင့်အီးမေးလ်လိပ်စာ',
   subscribe: 'စာရင်းသွင်းရန်',
   noSpam: 'မလိုအပ်သောစာများ မပို့ပါ။ အသုံးဝင်တာများသာ ပို့ပါမည်။',
@@ -195,7 +195,7 @@ const my = {
 
   /* checkout */
   checkoutTitle: 'ငွေရှင်းခြင်း',
-  maxxCheckout: 'MAXX MOTO ငွေရှင်းခြင်း',
+  maxxCheckout: 'MAX-X MOTO ငွေရှင်းခြင်း',
   stepOtp: 'ဖုန်း အတည်ပြုရန်',
   stepDetails: 'ပို့ဆောင်ရေး အချက်အလက်',
   stepReview: 'အတည်ပြုစစ်ဆေးရန်',
@@ -461,7 +461,7 @@ const en: Dictionary = {
   viewAll: 'View all',
   categoryEyebrow: 'FIND YOUR GEAR',
   shopCategories: 'Shop accessories',
-  promise: 'THE MAXX PROMISE',
+  promise: 'THE MAX-X PROMISE',
   promiseTitle: 'Made for the way you ride.',
   benefits: ['Free Delivery', 'Same-Day Delivery', '3-Day Exchange', 'Cash on Delivery', 'Need Help?'],
   benefitText: [
@@ -491,7 +491,7 @@ const en: Dictionary = {
   garage: 'FROM THE GARAGE',
   newsletterTitle: 'Good rides start with good gear.',
   newsletterText: 'Get new arrivals, riding tips and the occasional good deal.',
-  newsletterLabel: 'Get the Maxx field notes',
+  newsletterLabel: 'Get the MAX-X field notes',
   emailPlaceholder: 'Your email address',
   subscribe: 'Subscribe',
   noSpam: 'No spam. Just the useful stuff.',
@@ -615,7 +615,7 @@ const en: Dictionary = {
   viewCart: 'View cart',
 
   checkoutTitle: 'Checkout',
-  maxxCheckout: 'MAXX MOTO CHECKOUT',
+  maxxCheckout: 'MAX-X MOTO CHECKOUT',
   stepOtp: 'Verify phone',
   stepDetails: 'Delivery details',
   stepReview: 'Review',

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ---------------------------------------------------------------------------
-# MAXX Moto storefront — production image
+# MAX-X Moto storefront — production image
 #
 #   build:  docker compose build            (or: docker build -t maxx-storefront .)
 #   run:    docker compose up -d
@@ -88,7 +88,7 @@ RUN npm run check:env \
 FROM nginx:${NGINX_VERSION}-alpine AS runtime
 
 LABEL org.opencontainers.image.title="maxx-storefront" \
-      org.opencontainers.image.description="MAXX Moto storefront — Vite/React build served by nginx" \
+      org.opencontainers.image.description="MAX-X Moto storefront — Vite/React build served by nginx" \
       org.opencontainers.image.source="https://github.com/htetwaiyanDB/Maxx_frontend"
 
 # Start from a clean nginx install:

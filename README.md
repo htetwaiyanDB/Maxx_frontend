@@ -1,6 +1,6 @@
-# Maxx_frontend
+# MAX-X frontend
 
-MAXX Moto storefront frontend — a Burmese/English single-page shop UI built with
+MAX-X Moto storefront frontend — a Burmese/English single-page shop UI built with
 **Vite + React 18 + TypeScript + Tailwind CSS**, talking to a **Medusa** backend.
 
 ## Requirements
@@ -367,7 +367,7 @@ answers **404** here. The real route is `/admin/api-keys`. Ask the API directly 
 npm run admin:keys -- --email admin@winterarc.asia --password 'your-password'
 # create a fresh key, and link it to a sales channel:
 npm run admin:keys -- --email admin@winterarc.asia --password 'your-password' \
-  --create "MAXX Storefront" --link-channel "Maxx Moto"
+  --create "MAX-X Storefront" --link-channel "Maxx Moto"
 ```
 
 With exactly one sales channel on the backend the script links it automatically — a

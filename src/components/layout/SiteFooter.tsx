@@ -28,15 +28,7 @@ export function SiteFooter() {
     <footer className="site-footer" id="about">
       <div className="page-width footer-inner">
         <a href="/" className="brand footer-brand">
-          <span className="maxx-mark" aria-hidden="true">
-            <span>MAX</span>
-            <i>X</i>
-            <b />
-          </span>
-          <span className="brand-name">
-            Maxx<span> Moto</span>
-            <small>MOTORCYCLE PARTS &amp; ACCESSORIES</small>
-          </span>
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}max-x-logo-on-light.png`} alt="MAX-X" />
         </a>
         <p>{t.footerTagline}</p>
         <nav className="footer-links" aria-label={t.policies}>
@@ -47,7 +39,7 @@ export function SiteFooter() {
           ))}
         </nav>
         <span>
-          © 2026 Maxx Motorcycle · Myanmar ·{' '}
+          © 2026 MAX-X Motorcycle · Myanmar ·{' '}
           <a href={supportTelLink}>{t.hotlineNumber}</a>
         </span>
       </div>
