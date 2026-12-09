@@ -41,7 +41,7 @@ type CartContextValue = {
   voucherCode: string
   voucherHint: string
   setVoucherCode: (code: string) => void
-  addItem: (input: { variantId: string; quantity?: number }) => Promise<void>
+  addItem: (input: { variantId: string; quantity?: number }) => Promise<boolean>
   setQuantity: (lineId: string, quantity: number) => Promise<void>
   removeLine: (lineId: string) => Promise<void>
   refresh: () => Promise<void>
@@ -75,6 +75,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<CartView>('cart')
   const [isOpen, setIsOpen] = useState(false)
   const chain = useRef<Promise<void>>(Promise.resolve())
+  const pendingOperations = useRef(0)
 
   const rememberCart = useCallback((id: string) => {
     cartIdRef.current = id
@@ -160,19 +161,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const run = useCallback(
-    async (task: () => Promise<void>) => {
+    async (task: () => Promise<void>): Promise<boolean> => {
+      pendingOperations.current += 1
       setIsBusy(true)
       setError('')
-      await enqueue(async () => {
-        try {
-          await task()
-        } catch (caught) {
-          const message = describeError(caught, language, t.genericError)
-          setError(message)
-          notify(message, 'error')
-        }
-      })
-      setIsBusy(false)
+      let succeeded = false
+      try {
+        await enqueue(async () => {
+          try {
+            await task()
+            succeeded = true
+          } catch (caught) {
+            const message = describeError(caught, language, t.genericError)
+            setError(message)
+            notify(message, 'error')
+          }
+        })
+      } finally {
+        pendingOperations.current -= 1
+        if (pendingOperations.current === 0) setIsBusy(false)
+      }
+      return succeeded
     },
     [enqueue, language, notify, t.genericError],
   )
@@ -180,7 +189,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     async (input: { variantId: string; quantity?: number }) => {
       const quantity = Math.max(1, Math.floor(input.quantity ?? 1))
-      await run(async () => {
+      return run(async () => {
         const id = await ensureCart()
         const next = await addCartLineItem(id, input.variantId, quantity, token())
         setCart(next)

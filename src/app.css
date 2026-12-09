@@ -3770,3 +3770,74 @@ html[lang='my'] .hero-promo-cta {
   }
 }
 
+/* Keep the key shopping controls readable and reachable on narrow screens. */
+.banner-finder-link {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .banner-finder-link {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    max-width: calc(100% - 28px);
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    backdrop-filter: blur(6px);
+  }
+  .banner-finder-link svg {
+    flex-shrink: 0;
+  }
+}
+
+.cart-error {
+  margin: 12px 22px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff2f2;
+  color: #a4131d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  body {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .product-info h3,
+  html[lang='my'] .product-info h3 {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .product-info .product-brand {
+    font-size: 11px;
+  }
+  .product-price strong {
+    font-size: 15px;
+  }
+  .product-media .product-wish {
+    width: 44px;
+    height: 44px;
+  }
+  .pd-option-values button,
+  .quantity-controls > button:not(.remove-item),
+  .cart-line-actions .remove-item {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .cart-error {
+    margin-inline: 17px;
+  }
+}
+

@@ -100,6 +100,10 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
           />
           <div className="banner-overlay" />
           <div className="banner-grain" />
+          <a className="banner-finder-link" href="/finder" onClick={go('/finder')}>
+            <Bike size={16} aria-hidden="true" />
+            <span>{t.finderCta}</span>
+          </a>
           <div className="banner-content" key={activeSlide}>
             <span className="banner-kicker">
               <span className="kicker-line" aria-hidden="true" />

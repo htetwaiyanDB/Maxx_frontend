@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Heart, ImageOff, Minus, Plus, ShieldCheck, ShoppingCart, TriangleAlert } from 'lucide-react'
 import { categoryLabel, fillTemplate } from '../i18n'
-import { fetchCatalog, findMatchingVariant, getRegion, mapStoreProduct } from '../lib/catalog'
+import { fetchCatalog, findMatchingVariant, getRegion, mapStoreProduct, variantMatches } from '../lib/catalog'
 import { getProductCompatibility, getQuantityPriceTier, getStoreProduct } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
 import { navigate } from '../lib/router'
@@ -40,6 +40,9 @@ export function ProductPage({ productId }: { productId: string }) {
     let cancelled = false
     setLoading(true)
     setError(null)
+    setSelection({})
+    setQuantity(1)
+    setImageIndex(0)
 
     const load = async () => {
       try {
@@ -77,11 +80,17 @@ export function ProductPage({ productId }: { productId: string }) {
   )
 
   useEffect(() => {
+    const stock = variant?.inventoryQuantity
+    if (stock != null && stock > 0) setQuantity((value) => Math.min(value, stock))
+  }, [variant])
+
+  useEffect(() => {
     if (!variant) {
       setTier(null)
       return
     }
     let cancelled = false
+    setTier(null)
     setTierError('')
     getQuantityPriceTier(variant.id, debouncedQuantity)
       .then((result) => {
@@ -168,9 +177,8 @@ export function ProductPage({ productId }: { productId: string }) {
 
   const optionValueAvailable = (optionId: string, value: string) =>
     product.variants.some((candidate) => {
-      const candidateValue = candidate.optionValues[optionId]
-      if (candidateValue) return candidateValue === value
-      return candidate.title.toLowerCase().includes(value.toLowerCase())
+      if (candidate.inventoryQuantity != null && candidate.inventoryQuantity <= 0) return false
+      return variantMatches(candidate, { ...selection, [optionId]: value }, product.options)
     })
 
   return (
@@ -331,8 +339,7 @@ export function ProductPage({ productId }: { productId: string }) {
             disabled={soldOut || cart.isBusy}
             onClick={async () => {
               if (!variant) return
-              await cart.addItem({ variantId: variant.id, quantity })
-              cart.openCart('cart')
+              if (await cart.addItem({ variantId: variant.id, quantity })) cart.openCart('cart')
             }}
           >
             <ShoppingCart size={16} aria-hidden="true" /> {t.addToCart}

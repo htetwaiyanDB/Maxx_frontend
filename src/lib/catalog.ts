@@ -182,7 +182,7 @@ export function mapStoreProduct(product: StoreProduct): ProductView {
   const inventoryQuantity = managedStock.length ? managedStock.reduce((sum, quantity) => sum + quantity, 0) : null
   const inStock = variants.some((variant) => variant.inventoryQuantity == null || variant.inventoryQuantity > 0)
 
-  const primary = variants[0]
+  const primary = variants.find((variant) => variant.inventoryQuantity == null || variant.inventoryQuantity > 0) ?? variants[0]
   const category = product.categories?.[0]
 
   return {
@@ -235,7 +235,10 @@ export function findMatchingVariant(
   options: ProductOptionView[],
 ): ProductVariantView | null {
   if (!variants.length) return null
-  if (!Object.values(selection).some(Boolean)) return variants[0]
-  return variants.find((variant) => variantMatches(variant, selection, options)) ?? null
+  if (!Object.values(selection).some(Boolean)) {
+    return variants.find((variant) => variant.inventoryQuantity == null || variant.inventoryQuantity > 0) ?? variants[0]
+  }
+  const matching = variants.filter((variant) => variantMatches(variant, selection, options))
+  return matching.find((variant) => variant.inventoryQuantity == null || variant.inventoryQuantity > 0) ?? matching[0] ?? null
 }
 

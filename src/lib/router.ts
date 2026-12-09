@@ -21,6 +21,14 @@ export type Route =
 
 const ROUTE_EVENT = 'maxx:navigate'
 
+const decodePathSegment = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 /** Short paths the old utility bar linked to, plus the policy URLs. */
 const INFO_ROUTES: Record<string, InfoPageId> = {
   about: 'about',
@@ -35,9 +43,9 @@ export function parseRoute(pathname: string): Route {
   const [first, second] = segments
   if (!first) return { name: 'home' }
   if (first === 'products') return { name: 'catalog' }
-  if (first === 'product' && second) return { name: 'product', id: decodeURIComponent(second) }
+  if (first === 'product' && second) return { name: 'product', id: decodePathSegment(second) }
   if (first === 'finder') return { name: 'finder' }
-  if (first === 'orders') return { name: 'orders', id: second ? decodeURIComponent(second) : null }
+  if (first === 'orders') return { name: 'orders', id: second ? decodePathSegment(second) : null }
   if (first === 'wishlist') return { name: 'wishlist' }
   if (first === 'track' || first === 'track-order') return { name: 'track' }
   if (first === 'policies') {

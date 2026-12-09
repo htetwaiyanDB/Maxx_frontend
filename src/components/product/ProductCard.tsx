@@ -27,7 +27,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
 
   const image = product.images[0]
   const href = `/product/${product.id}`
-  const variant = product.variants[0]
+  const variant = product.variants.find((entry) => entry.inventoryQuantity == null || entry.inventoryQuantity > 0)
   const saved = wishlist.has(product.id)
   const discountPercent =
     product.originalPrice && product.price > 0

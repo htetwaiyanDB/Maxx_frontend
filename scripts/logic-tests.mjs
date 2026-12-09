@@ -102,10 +102,25 @@ check('matches a variant to the selected option value', () => {
   equal(lib.findMatchingVariant(product.variants, {}, product.options)?.id, 'var_1', 'default variant')
 })
 
+check('defaults to a sellable variant when the first one is out of stock', () => {
+  const reversed = lib.mapStoreProduct({
+    id: 'prod_stock',
+    title: 'Helmet',
+    variants: [
+      { id: 'sold_out', title: 'M', inventory_quantity: 0, manage_inventory: true, calculated_price: { calculated_amount: 40000 } },
+      { id: 'available', title: 'L', inventory_quantity: 3, manage_inventory: true, calculated_price: { calculated_amount: 50000 } },
+    ],
+  })
+  equal(reversed.inStock, true, 'product stock')
+  equal(reversed.price, 50000, 'displayed price belongs to the sellable variant')
+  equal(lib.findMatchingVariant(reversed.variants, {}, reversed.options)?.id, 'available', 'default variant')
+})
+
 check('parses the storefront routes', () => {
   equal(lib.parseRoute('/'), { name: 'home' }, 'home')
   equal(lib.parseRoute('/products/'), { name: 'catalog' }, 'catalog with slash')
   equal(lib.parseRoute('/product/prod_1'), { name: 'product', id: 'prod_1' }, 'product')
+  equal(lib.parseRoute('/product/%E0%A'), { name: 'product', id: '%E0%A' }, 'malformed path does not crash')
   equal(lib.parseRoute('/orders/MAXX-261129-ABCDEF'), { name: 'orders', id: 'MAXX-261129-ABCDEF' }, 'order detail')
   equal(lib.parseRoute('/orders'), { name: 'orders', id: null }, 'orders list')
   equal(lib.parseRoute('/finder'), { name: 'finder' }, 'finder')

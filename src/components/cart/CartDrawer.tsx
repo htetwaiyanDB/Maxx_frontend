@@ -6,7 +6,7 @@ import { fillTemplate } from '../../i18n'
 import { useCart } from '../../contexts/CartContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { ConfirmDialog } from '../common/ConfirmDialog'
-import { EmptyState } from '../common/States'
+import { EmptyState, InlineLoader } from '../common/States'
 import { QuantityStepper } from '../common/QuantityStepper'
 import { CheckoutFlow } from '../checkout/CheckoutFlow'
 import { OrderConfirmation } from '../checkout/OrderConfirmation'
@@ -18,21 +18,42 @@ export function CartDrawer() {
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
   const [voucherInput, setVoucherInput] = useState('')
   const closeRef = useRef<HTMLButtonElement | null>(null)
+  const drawerRef = useRef<HTMLElement | null>(null)
   const { isOpen, closeCart } = cart
 
   useEffect(() => {
     if (!isOpen) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     closeRef.current?.focus()
+    return () => {
+      document.body.style.overflow = previousOverflow
+      previousFocus?.focus()
+    }
   }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (pendingRemoval) return
       if (event.key === 'Escape') closeCart()
+      if (event.key !== 'Tab') return
+      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      if (!focusable?.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, closeCart])
+  }, [isOpen, closeCart, pendingRemoval])
 
   if (!isOpen) return null
 
@@ -46,7 +67,7 @@ export function CartDrawer() {
   return (
     <div className="cart-layer">
       <button className="cart-scrim" aria-label={t.closeCart} onClick={close} type="button" />
-      <section className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+      <section className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" ref={drawerRef}>
         <div className="cart-drawer-head">
           {cart.view === 'checkout' && (
             <button className="drawer-back" onClick={() => cart.setView('cart')} aria-label={t.goBack} type="button">
@@ -64,7 +85,10 @@ export function CartDrawer() {
 
         {cart.view === 'cart' && (
           <>
-            {cart.lines.length === 0 ? (
+            {cart.error && <p className="cart-stock-warning cart-error" role="alert">{cart.error}</p>}
+            {cart.isLoading ? (
+              <InlineLoader label={t.loading} />
+            ) : cart.lines.length === 0 ? (
               <EmptyState
                 icon={<ShoppingCart size={24} aria-hidden="true" />}
                 title={t.cartEmptyTitle}
