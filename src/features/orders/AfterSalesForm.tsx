@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Send } from 'lucide-react'
-import { submitAfterSalesCase, type AfterSalesCaseInput } from '../../lib/maxx-api'
+import { getAfterSalesCases, submitAfterSalesCase, type AfterSalesCaseInput, type MaxxAfterSalesCase } from '../../lib/maxx-api'
 import { describeError } from '../../lib/errors'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
@@ -27,6 +27,20 @@ export function AfterSalesForm({ order }: { order: { id: string; display_id: str
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [cases, setCases] = useState<MaxxAfterSalesCase[]>([])
+  const [casesLoading, setCasesLoading] = useState(false)
+  const [casesError, setCasesError] = useState(false)
+  const [casesAttempt, setCasesAttempt] = useState(0)
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    setCasesLoading(true)
+    setCasesError(false)
+    void getAfterSalesCases(order.id, token).then((result) => {
+      if (active) { setCases(result.cases); setCasesLoading(false) }
+    }).catch(() => { if (active) { setCasesError(true); setCasesLoading(false) } })
+    return () => { active = false }
+  }, [order.id, token, casesAttempt])
 
   const labels: Record<AfterSalesCaseInput['caseType'], string> = {
     damaged_item: t.damagedItem,
@@ -60,6 +74,8 @@ export function AfterSalesForm({ order }: { order: { id: string; display_id: str
         token,
       )
       setMessage(t.afterSalesSuccess)
+      const refreshed = await getAfterSalesCases(order.id, token).catch(() => null)
+      if (refreshed) setCases(refreshed.cases)
       setNotes('')
       setItemRef('')
       setPhotos('')
@@ -74,6 +90,14 @@ export function AfterSalesForm({ order }: { order: { id: string; display_id: str
     <form className="after-sales-form" onSubmit={submit}>
       <h3>{t.afterSalesTitle}</h3>
       <p className="checkout-intro">{t.afterSalesIntro}</p>
+      {casesLoading && <p className="checkout-hint" role="status">{t.waiting}</p>}
+      {casesError && <p className="checkout-error" role="alert">{t.afterSalesError} <button type="button" onClick={() => setCasesAttempt((value) => value + 1)}>{t.retry}</button></p>}
+      {cases.length > 0 && <div className="detail-list" aria-live="polite">
+        {cases.map((item) => <p key={item.id}>
+          <strong>{labels[item.case_type as AfterSalesCaseInput['caseType']] ?? item.case_type}</strong>
+          {' Â· '}{item.status}{item.resolution?.note ? ` Â· ${item.resolution.note}` : ''}
+        </p>)}
+      </div>}
 
       <label htmlFor="after-sales-type">{t.afterSalesType}</label>
       <select

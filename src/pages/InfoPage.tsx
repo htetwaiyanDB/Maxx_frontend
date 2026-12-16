@@ -1,8 +1,10 @@
-import type { MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { ArrowRight, MessageCircle, Phone } from 'lucide-react'
 import { infoPages, type InfoPageId } from '../content/infoPages'
 import { useLanguage } from '../contexts/LanguageContext'
 import { navigate } from '../lib/router'
+import { getPublishedSiteContent } from '../lib/maxx-api'
+import type { InfoPageContent } from '../content/infoPages'
 import { supportTelLink, supportViberLink } from '../lib/support'
 
 /**
@@ -11,7 +13,16 @@ import { supportTelLink, supportViberLink } from '../lib/support'
  */
 export function InfoPage({ page }: { page: InfoPageId }) {
   const { t, language } = useLanguage()
-  const content = infoPages[page][language]
+  const [published, setPublished] = useState<{ content_my: InfoPageContent; content_en: InfoPageContent } | null>(null)
+  useEffect(() => {
+    let active = true
+    setPublished(null)
+    void getPublishedSiteContent<InfoPageContent>(page).then((result) => {
+      if (active) setPublished(result)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [page])
+  const content = (published ? (language === 'my' ? published.content_my : published.content_en) : null) ?? infoPages[page][language]
   const link = (to: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
     navigate(to)

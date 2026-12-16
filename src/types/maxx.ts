@@ -6,10 +6,9 @@
  * drift from the API contract.
  */
 
-export type DeliveryPreference = 'direct_delivery' | 'bus_gate'
+export type DeliveryPreference = 'direct_delivery' | 'bus_gate' | 'consult'
 
-/** `consult` is a UI-only choice: the API has no third value (see CLIENT_DECISIONS_REQUIRED.md). */
-export type DeliveryChoice = DeliveryPreference | 'consult'
+export type DeliveryChoice = DeliveryPreference
 
 export type MaxxOrderStatus =
   | 'pending'
@@ -318,6 +317,7 @@ export type ProductView = {
   isBestSeller: boolean
   createdAt: string | null
   tags: string[]
+  compatibility?: { type: 'matched' | 'universal'; is_guaranteed: boolean } | null
 }
 
 export type CategoryView = {

@@ -156,6 +156,13 @@ check('fills templates and formats MMK', () => {
   assert(lib.formatMmk(1500, 'en').includes('Ks'), 'English currency suffix')
 })
 
+check('shows Burmese month names in order dates', () => {
+  const date = lib.formatDate('2026-12-01T15:54:00', 'my')
+  assert(date.includes('ဒီဇင်ဘာ'), 'Burmese December label')
+  assert(!date.includes('Dec'), 'no English month fallback')
+  equal(lib.formatDate('invalid', 'my'), '—', 'invalid date fallback')
+})
+
 check('maps backend error codes to customer text', () => {
   const my = lib.describeError({ code: 'PHONE_VERIFICATION_REQUIRED' }, 'my', 'fallback')
   const en = lib.describeError({ code: 'PHONE_VERIFICATION_REQUIRED' }, 'en', 'fallback')
@@ -272,6 +279,27 @@ check('labels the four customer stages in Burmese and English', () => {
   }
   equal(lib.customerStageLabels.my.completed, 'ပြီးစီးပါပြီ', 'completed label')
   equal(lib.customerStageLabels.en.shipping, 'Out for delivery', 'shipping label')
+})
+
+check('keeps a checkout attempt through refresh and changes it when the cart changes', () => {
+  const savedWindow = globalThis.window
+  const values = new Map()
+  globalThis.window = { localStorage: {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  } }
+  try {
+    const one = lib.checkoutFingerprint('cart_1', [{ id: 'line_1', variantId: 'var_1', quantity: 1 }], '')
+    const two = lib.checkoutFingerprint('cart_1', [{ id: 'line_1', variantId: 'var_1', quantity: 2 }], '')
+    const firstKey = lib.checkoutAttemptKey(one)
+    equal(lib.checkoutAttemptKey(one), firstKey, 'same cart after reload')
+    assert(lib.checkoutAttemptKey(two) !== firstKey, 'changed cart starts a new attempt')
+    lib.clearCheckoutAttempt()
+    assert(!values.has('maxx.checkout.attempt'), 'successful order clears attempt')
+  } finally {
+    globalThis.window = savedWindow
+  }
 })
 
 check('only links an http(s) consignment receipt', () => {

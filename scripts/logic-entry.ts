@@ -2,8 +2,9 @@ export { mapStoreProduct, findMatchingVariant } from '../src/lib/catalog'
 export { parseRoute } from '../src/lib/router'
 export { fillTemplate, timelineStageLabel, customerStageLabels } from '../src/i18n'
 export { normalizeMyanmarPhone } from '../src/lib/maxx-api'
-export { formatMmk } from '../src/lib/format'
+export { formatDate, formatMmk } from '../src/lib/format'
 export { describeError } from '../src/lib/errors'
+export { checkoutFingerprint, checkoutAttemptKey, clearCheckoutAttempt } from '../src/lib/checkout-attempt'
 export {
   customerProgress,
   customerStageOf,

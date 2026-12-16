@@ -1,10 +1,11 @@
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import {
   ArrowRight,
   Bike,
   Briefcase,
   Check,
   Lightbulb,
+  LayoutGrid,
   Lock,
   PackageCheck,
   Shirt,
@@ -19,9 +20,12 @@ import { categoryLabel } from '../i18n'
 import { interceptNavigation, navigate } from '../lib/router'
 import { supportTelLink, supportViberLink } from '../lib/support'
 import type { CategoryView, ProductView } from '../types/maxx'
+import { getPublishedSiteContent, type MaxxCatalogOptions } from '../lib/maxx-api'
 import { useLanguage } from '../contexts/LanguageContext'
 import { ProductGrid } from '../components/product/ProductCard'
 import { ErrorState, ProductGridSkeleton } from '../components/common/States'
+
+type HomeSlide = { image_url: string; eyebrow: string; title: string; text: string; action: string; action_url: string }
 
 const HERO_IMAGES = ['photo-1558981806-ec527fa84c39', 'photo-1558981403-c5f9899a28bc', 'photo-1558981359-219d6364c9c8']
 /**
@@ -42,11 +46,28 @@ type HomePageProps = {
   error: unknown
   onRetry: () => void
   onSelectCategory: (id: string) => void
+  catalogOptions: MaxxCatalogOptions | null
 }
 
-export function HomePage({ categories, products, loading, error, onRetry, onSelectCategory }: HomePageProps) {
+export function HomePage({ categories, products, loading, error, onRetry, onSelectCategory, catalogOptions }: HomePageProps) {
   const { t, language } = useLanguage()
   const [activeSlide, setActiveSlide] = useState(0)
+  const [publishedSlides, setPublishedSlides] = useState<HomeSlide[] | null>(null)
+  useEffect(() => {
+    let active = true
+    void getPublishedSiteContent<{ slides: HomeSlide[] }>('home-banners').then((result) => {
+      if (active) { setPublishedSlides(result?.content_my?.slides && language === 'my' ? result.content_my.slides : result?.content_en?.slides ?? null); setActiveSlide(0) }
+    }).catch(() => {})
+    return () => { active = false }
+  }, [language])
+  const fallbackSlides: HomeSlide[] = t.slideEyebrows.map((eyebrow, index) => ({
+    image_url: heroPhoto(HERO_IMAGES[index], 1600), eyebrow, title: t.slideTitles[index],
+    text: t.slideTexts[index], action: t.slideActions[index], action_url: '/products',
+  }))
+  const slides = publishedSlides?.length ? publishedSlides : fallbackSlides
+  const slide = slides[activeSlide % slides.length]
+  const hasMotorcycleChoices = Boolean(catalogOptions?.motorcycle_brands.length)
+  const motorcycleTarget = hasMotorcycleChoices ? '/products#motorcycle-filter' : '/#browse-categories'
 
   const go = (to: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (!interceptNavigation(event)) return
@@ -94,39 +115,39 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
           <img
             key={activeSlide}
             className="banner-photo"
-            src={heroPhoto(HERO_IMAGES[activeSlide], 1600)}
+            src={slide.image_url}
             alt=""
             decoding="async"
           />
           <div className="banner-overlay" />
           <div className="banner-grain" />
-          <a className="banner-finder-link" href="/finder" onClick={go('/finder')}>
-            <Bike size={16} aria-hidden="true" />
-            <span>{t.finderCta}</span>
+          <a className="banner-finder-link" href={motorcycleTarget} onClick={go(motorcycleTarget)}>
+            {hasMotorcycleChoices ? <Bike size={16} aria-hidden="true" /> : <LayoutGrid size={16} aria-hidden="true" />}
+            <span>{hasMotorcycleChoices ? t.finderCta : t.browseCategories}</span>
           </a>
           <div className="banner-content" key={activeSlide}>
             <span className="banner-kicker">
               <span className="kicker-line" aria-hidden="true" />
-              {t.slideEyebrows[activeSlide]}
+              {slide.eyebrow}
             </span>
             <h1>
-              {t.slideTitles[activeSlide].split('\n').map((line) => (
+              {slide.title.split('\n').map((line) => (
                 <span key={line}>{line}</span>
               ))}
             </h1>
-            <p>{t.slideTexts[activeSlide]}</p>
-            <button className="banner-cta" type="button" onClick={() => navigate('/products')}>
-              {t.slideActions[activeSlide]} <ArrowRight size={16} aria-hidden="true" />
+            <p>{slide.text}</p>
+            <button className="banner-cta" type="button" onClick={() => navigate(slide.action_url)}>
+              {slide.action} <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
           <div className="banner-dots">
-            {t.slideEyebrows.map((label, index) => (
+            {slides.map((item, index) => (
               <button
-                key={label}
+                key={item.eyebrow}
                 className={index === activeSlide ? 'active' : ''}
                 type="button"
                 onClick={() => setActiveSlide(index)}
-                aria-label={label}
+                aria-label={item.eyebrow}
                 aria-pressed={index === activeSlide}
               />
             ))}
@@ -155,7 +176,7 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
             </span>
           </a>
 
-          <a className="hero-promo" href="/finder" onClick={go('/finder')}>
+          <a className="hero-promo" href={motorcycleTarget} onClick={go(motorcycleTarget)}>
             <img
               className="hero-promo-photo"
               src={heroPhoto(PROMO_IMAGES[1], 900)}
@@ -167,11 +188,11 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
             <span className="hero-promo-body">
               <span className="hero-promo-kicker">
                 <span className="kicker-line" aria-hidden="true" />
-                {t.finder}
+                {hasMotorcycleChoices ? t.finder : t.shopByCategory}
               </span>
-              <strong>{t.heroFinderTitle}</strong>
+              <strong>{hasMotorcycleChoices ? t.heroFinderTitle : t.shopCategories}</strong>
               <span className="hero-promo-cta">
-                {t.heroFinderCta} <ArrowRight size={14} aria-hidden="true" />
+                {hasMotorcycleChoices ? t.heroFinderCta : t.browseCategories} <ArrowRight size={14} aria-hidden="true" />
               </span>
             </span>
           </a>
@@ -197,6 +218,24 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
         </aside>
       </section>
 
+      <section className="home-category-strip" id="browse-categories" aria-labelledby="browse-category-title">
+        <div className="home-category-strip-heading">
+          <h2 id="browse-category-title">{t.shopByCategory}</h2>
+          <a href="/products" onClick={go('/products')}>{t.allCategories} <ArrowRight size={15} aria-hidden="true" /></a>
+        </div>
+        {catalogOptions?.categories.length ? <div className="home-category-strip-links">
+          {catalogOptions.categories.slice(0, 6).map((item, index) => {
+            const Icon = CATEGORY_ICONS[index % CATEGORY_ICONS.length]
+            return <button key={item.id} type="button" onClick={() => onSelectCategory(item.id)}>
+              <span className="home-category-art">
+                {item.image_url ? <img src={item.image_url} alt="" loading="lazy" decoding="async" /> : <Icon size={28} strokeWidth={1.6} aria-hidden="true" />}
+              </span>
+              <span className="home-category-name">{language === 'my' && item.name_my || categoryLabel(item.name, language)}</span>
+            </button>
+          })}
+        </div> : null}
+      </section>
+
       <section className="promo-strip" aria-label={t.promoBadge}>
         <div>
           <span className="eyebrow">{t.promoBadge}</span>
@@ -220,20 +259,6 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="finder-teaser" aria-labelledby="finder-title">
-        <div className="finder-teaser-art" aria-hidden="true">
-          <Bike size={110} strokeWidth={0.7} />
-        </div>
-        <div>
-          <span className="eyebrow">{t.finder}</span>
-          <h2 id="finder-title">{t.finderTitle}</h2>
-          <p>{t.finderText}</p>
-        </div>
-        <a className="promo-cta" href="/finder" onClick={go('/finder')}>
-          {t.finderCta} <ArrowRight size={15} aria-hidden="true" />
-        </a>
       </section>
 
       <section className="products-section" id="products">

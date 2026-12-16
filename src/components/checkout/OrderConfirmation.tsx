@@ -3,7 +3,7 @@ import { ArrowRight, Check, Copy, Download, MessageCircle, Phone } from 'lucide-
 import { getViberHandoff } from '../../lib/maxx-api'
 import { navigate } from '../../lib/router'
 import { formatDate } from '../../lib/format'
-import { supportViberLink } from '../../lib/support'
+import { SUPPORT_PHONE, supportViberLink } from '../../lib/support'
 import { downloadPaySlipImage, type PaySlipStatus, type PaySlipTone } from '../../lib/pay-slip'
 import { regionName } from '../../data/myanmar'
 import type { MaxxPublicOrder, ViberHandoff } from '../../types/maxx'
@@ -276,11 +276,9 @@ export function OrderConfirmation({ order, onClose }: OrderConfirmationProps) {
           <button className="ghost-button" type="button" onClick={() => void copy()}>
             <Copy size={14} aria-hidden="true" /> {copied ? t.copied : t.copyOrderId}
           </button>
-          {handoff?.support_phone && (
-            <a className="ghost-button" href={`tel:${handoff.support_phone}`}>
-              <Phone size={14} aria-hidden="true" /> {handoff.support_phone}
-            </a>
-          )}
+          <a className="ghost-button" href={`tel:${handoff?.support_phone || SUPPORT_PHONE}`}>
+            <Phone size={14} aria-hidden="true" /> {handoff?.support_phone || SUPPORT_PHONE}
+          </a>
         </div>
 
         {!viberReady && (

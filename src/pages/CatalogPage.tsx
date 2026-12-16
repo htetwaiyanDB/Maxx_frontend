@@ -33,6 +33,12 @@ export function CatalogPage({ query, categoryId, categories, onCategoryChange }:
 
   const products = data?.products ?? []
   const brands = useMemo(() => [...new Set(products.map((product) => product.brand))].sort(), [products])
+  const finderParams = new URLSearchParams()
+  const linkedBrand = brand || new URLSearchParams(window.location.search).get('brand')
+  const linkedModel = new URLSearchParams(window.location.search).get('model')
+  if (linkedBrand) finderParams.set('brand', linkedBrand)
+  if (linkedModel) finderParams.set('model', linkedModel)
+  const finderHref = `/finder${finderParams.size ? `?${finderParams}` : ''}`
 
   const visible = useMemo(() => {
     const min = Number(minPrice)
@@ -246,7 +252,7 @@ export function CatalogPage({ query, categoryId, categories, onCategoryChange }:
 
       <p className="filter-note">
         {t.finderFilterNote}{' '}
-        <a href="/finder" onClick={go('/finder')}>
+        <a href={finderHref} onClick={go(finderHref)}>
           {t.finderCta} <ArrowRight size={13} aria-hidden="true" />
         </a>
       </p>

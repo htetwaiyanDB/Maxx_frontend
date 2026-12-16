@@ -17,6 +17,11 @@ npm run dev
 ```
 
 Vite serves the dev build (default: http://localhost:5173).
+During `npm run dev`, storefront `/store` requests are proxied through Vite to
+`VITE_MEDUSA_BACKEND_URL`. This avoids browser CORS preflight failures while
+testing locally. Restart Vite after changing `.env`. Production builds still
+request the configured backend URL directly, so its CORS policy must allow the
+deployed storefront origin.
 
 ## Environment variables
 
@@ -26,6 +31,8 @@ Create a `.env` file in the project root (it is git-ignored):
 | --- | --- |
 | `VITE_MEDUSA_BACKEND_URL` | Base URL of the Medusa backend, no trailing slash (local: `http://localhost:9000`, deployed: `https://apimedusa.winterarc.asia`) |
 | `VITE_MEDUSA_PUBLISHABLE_KEY` | Publishable API key from Medusa Admin → Settings → Publishable API keys |
+| `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | Optional alternative publishable key; takes precedence when set. |
+| `VITE_MEDUSA_SALES_CHANNEL_ID` | Required when the publishable key covers multiple sales channels; choose one linked to that key. |
 | `VITE_SUPPORT_PHONE` | Optional. Storefront hotline / Viber number in E.164, defaults to `+959974880709` |
 
 ## Scripts
@@ -34,6 +41,8 @@ Create a `.env` file in the project root (it is git-ignored):
 | --- | --- |
 | `npm run dev` | Start the Vite dev server with HMR |
 | `npm run build` | Type-check (`tsc -b`) and build to `dist/` |
+| `npm run test:catalog` | Verify catalog requests, sales channel, and result mapping |
+| `npm run check:catalog` | Check the configured catalog routes and storefront fallback against the live backend |
 | `npm run preview` | Preview the production build locally |
 | `npm run test:logic` | Pure-logic tests (product mapping, routing, phone normalisation, MMK formatting, error codes) |
 | `npm run test:render` | Renders every route through `react-dom/server` with stubbed globals to catch render crashes |

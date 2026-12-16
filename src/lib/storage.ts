@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   wishlist: 'maxx.wishlist',
   orders: 'maxx.orders',
   checkoutProfile: 'maxx.checkout.profile',
+  checkoutAttempt: 'maxx.checkout.attempt',
   voucher: 'maxx.voucher',
   motorcycle: 'maxx.motorcycle',
 } as const

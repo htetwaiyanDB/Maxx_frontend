@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, CreditCard, MapPin, Shield, Truck } from 'lucide-react'
-import { createMaxxOrder } from '../../lib/maxx-api'
+import { createMaxxOrder, getTransportGates, type MaxxTransportGate } from '../../lib/maxx-api'
 import { errorCode, describeError } from '../../lib/errors'
 import { fillTemplate } from '../../i18n'
 import { regionName, MYANMAR_REGIONS } from '../../data/myanmar'
 import { STORAGE_KEYS, readJson, writeJson } from '../../lib/storage'
+import { checkoutAttemptKey, checkoutFingerprint, clearCheckoutAttempt } from '../../lib/checkout-attempt'
 import type { DeliveryChoice, MaxxPublicOrder } from '../../types/maxx'
 import { useAuth } from '../../contexts/AuthContext'
 import { useCart } from '../../contexts/CartContext'
@@ -19,10 +20,11 @@ type Profile = {
   region: string
   township: string
   choice: DeliveryChoice
+  transportGateId: string
   note: string
 }
 
-const EMPTY_PROFILE: Profile = { name: '', region: '', township: '', choice: 'direct_delivery', note: '' }
+const EMPTY_PROFILE: Profile = { name: '', region: '', township: '', choice: 'direct_delivery', transportGateId: '', note: '' }
 
 const formatCountdown = (seconds: number) => {
   const safe = Math.max(0, seconds)
@@ -47,21 +49,28 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
   const [code, setCode] = useState('')
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const idempotencyRef = useRef('')
+  const [transportGates, setTransportGates] = useState<MaxxTransportGate[]>([])
+  const [gatesLoading, setGatesLoading] = useState(false)
+  const [gatesError, setGatesError] = useState(false)
+  const [gatesAttempt, setGatesAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!profile.region || profile.choice !== 'bus_gate') { setTransportGates([]); setGatesError(false); setGatesLoading(false); return }
+    let active = true
+    setTransportGates([])
+    setGatesLoading(true)
+    setGatesError(false)
+    void getTransportGates(profile.region).then(({ gates }) => {
+      if (active) { setTransportGates(gates); setGatesLoading(false) }
+    }).catch(() => { if (active) { setTransportGates([]); setGatesError(true); setGatesLoading(false) } })
+    return () => { active = false }
+  }, [profile.region, profile.choice, gatesAttempt])
 
   useEffect(() => {
     writeJson(STORAGE_KEYS.checkoutProfile, { ...profile, note: '' })
   }, [profile])
 
-  const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch }))
-
-  const idempotencyKey = () => {
-    if (!idempotencyRef.current) {
-      const suffix = Math.random().toString(36).slice(2, 8)
-      idempotencyRef.current = `maxx-${(cart.cartId || 'cart').slice(-10)}-${Date.now().toString(36)}-${suffix}`
-    }
-    return idempotencyRef.current
-  }
+  const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch, ...(patch.region !== undefined && patch.region !== current.region ? { transportGateId: '' } : {}) }))
 
   const deliveryLabel = useMemo(() => {
     if (profile.choice === 'bus_gate') return t.deliveryBusGate
@@ -127,18 +136,20 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
       const { order } = await createMaxxOrder(
         {
           cartId: cart.cartId,
-          idempotencyKey: idempotencyKey(),
+          idempotencyKey: checkoutAttemptKey(checkoutFingerprint(cart.cartId, cart.lines, cart.voucherCode)),
           customerName: profile.name.trim(),
           phoneNumber: auth.verifiedPhone,
           region: profile.region.trim(),
           township: profile.township.trim(),
-          deliveryPreference: profile.choice === 'bus_gate' ? 'bus_gate' : 'direct_delivery',
+          deliveryPreference: profile.choice,
+          transportGateId: profile.choice === 'bus_gate' ? profile.transportGateId || undefined : undefined,
           voucherCode: cart.voucherCode || undefined,
           note: note || undefined,
         },
         auth.token,
       )
       orders.saveOrder(order)
+      clearCheckoutAttempt()
       notify(t.doneThanks)
       onCompleted(order)
     } catch (caught) {
@@ -351,6 +362,16 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
                 </label>
               ))}
             </fieldset>
+            {profile.choice === 'bus_gate' && gatesLoading && <p className="checkout-hint" role="status">{t.waiting}</p>}
+            {profile.choice === 'bus_gate' && gatesError && <p className="checkout-error" role="alert">{language === 'my' ? 'ကားဂိတ်စာရင်းကို ယူ၍မရပါ။' : 'Could not load bus gates.'} <button type="button" onClick={() => setGatesAttempt((value) => value + 1)}>{t.retry}</button></p>}
+            {profile.choice === 'bus_gate' && transportGates.length > 0 && <div className="checkout-field">
+              <label htmlFor="checkout-transport-gate">{language === 'my' ? 'á€€á€¬á€¸á€‚á€­á€á€º / á€•á€­á€¯á€·á€†á€±á€¬á€„á€ºá€›á€±á€¸á€€á€¯á€™á€¹á€•á€á€®' : 'Bus gate / transport company'}</label>
+              <select id="checkout-transport-gate" value={profile.transportGateId}
+                onChange={(event) => update({ transportGateId: event.target.value })}>
+                <option value="">{language === 'my' ? 'á€”á€±á€¬á€€á€ºá€™á€¾ á€†á€­á€¯á€„á€ºá€”á€¾á€„á€·á€º á€¡á€á€Šá€ºá€•á€¼á€¯á€™á€Šá€º' : 'Confirm with shop later'}</option>
+                {transportGates.map((gate) => <option key={gate.id} value={gate.id}>{gate.company_name} Â· {gate.gate_name}</option>)}
+              </select>
+            </div>}
             <p className="checkout-hint is-plain">{t.deliveryDetailsNote}</p>
           </section>
 

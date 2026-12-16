@@ -33,6 +33,7 @@ services:
         # silently shipping a bundle that calls http://localhost:9000.
         VITE_MEDUSA_BACKEND_URL: ${VITE_MEDUSA_BACKEND_URL:?VITE_MEDUSA_BACKEND_URL is required}
         VITE_MEDUSA_PUBLISHABLE_KEY: ${VITE_MEDUSA_PUBLISHABLE_KEY:?VITE_MEDUSA_PUBLISHABLE_KEY is required}
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
         VITE_SUPPORT_PHONE: ${VITE_SUPPORT_PHONE:?VITE_SUPPORT_PHONE is required}
     image: maxx-storefront:${TAG:-latest}
     container_name: maxx-storefront

@@ -5,7 +5,8 @@ import { LanguageProvider } from './contexts/LanguageContext'
 import { OrdersProvider } from './contexts/OrdersContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { WishlistProvider } from './contexts/WishlistContext'
-import { useCategories, useCatalog } from './hooks/useCatalog'
+import { useMaxxCatalog, useMaxxCatalogOptions } from './hooks/useMaxxCatalog'
+import { mapMaxxCatalogProduct } from './lib/maxx-catalog-view'
 import { currentLocation, navigate, parseRoute, subscribeToRoute } from './lib/router'
 import type { CategoryView } from './types/maxx'
 import { SiteHeader, UtilityBar } from './components/layout/SiteHeader'
@@ -13,31 +14,35 @@ import { MobileHelp, SiteFooter } from './components/layout/SiteFooter'
 import { BottomNav } from './components/layout/BottomNav'
 import { CartDrawer } from './components/cart/CartDrawer'
 import { HomePage } from './pages/HomePage'
-import { CatalogPage } from './pages/CatalogPage'
+import { MaxxCatalogPage } from './pages/MaxxCatalogPage'
 import { ProductPage } from './pages/ProductPage'
 import { FinderPage } from './pages/FinderPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { TrackOrderPage } from './pages/TrackOrderPage'
 import { InfoPage } from './pages/InfoPage'
 import { WishlistPage } from './pages/WishlistPage'
+import type { MaxxCatalogOptions } from './lib/maxx-api'
 
 /** Home owns its catalog subscription so other routes do not fetch it. */
 function HomeRoute({
   categories,
   onSelectCategory,
+  options,
 }: {
   categories: CategoryView[]
   onSelectCategory: (id: string) => void
+  options: MaxxCatalogOptions | null
 }) {
-  const { data, loading, error, reload } = useCatalog()
+  const { products, loading, error, retry } = useMaxxCatalog({ limit: '8', sort: 'recommended' })
   return (
     <HomePage
       categories={categories}
-      products={data?.products ?? []}
+      products={products.map(mapMaxxCatalogProduct)}
       loading={loading}
       error={error}
-      onRetry={reload}
+      onRetry={retry}
       onSelectCategory={onSelectCategory}
+      catalogOptions={options}
     />
   )
 }
@@ -46,7 +51,8 @@ function Shell() {
   const [location, setLocation] = useState(currentLocation)
   const route = useMemo(() => parseRoute(location.pathname), [location.pathname])
   const search = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const { categories } = useCategories()
+  const { data: catalogOptions, error: optionsError, retry: retryOptions } = useMaxxCatalogOptions()
+  const categories: CategoryView[] = catalogOptions?.categories.map((item) => ({ id: item.id, name: item.name, handle: null, parentId: item.parent_category_id })) ?? []
 
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
   const [categoryId, setCategoryId] = useState(
@@ -108,17 +114,9 @@ function Shell() {
       />
       <main id="top">
         <div className="page-width">
-          {route.name === 'home' && <HomeRoute categories={categories} onSelectCategory={selectCategory} />}
+          {route.name === 'home' && <HomeRoute categories={categories} onSelectCategory={selectCategory} options={catalogOptions} />}
           {route.name === 'catalog' && (
-            <CatalogPage
-              query={query}
-              categoryId={categoryId}
-              categories={categories}
-              onCategoryChange={(id) => {
-                setCategoryId(id)
-                updateCatalogUrl(query, id, true)
-              }}
-            />
+            <MaxxCatalogPage search={search} options={catalogOptions} optionsError={optionsError} retryOptions={retryOptions} />
           )}
           {route.name === 'product' && <ProductPage productId={route.id} />}
           {route.name === 'finder' && <FinderPage />}
@@ -140,15 +138,15 @@ export default function App() {
   return (
     <LanguageProvider>
       <ToastProvider>
-        <WishlistProvider>
-          <OrdersProvider>
-            <CartProvider>
-              <AuthProvider>
+        <OrdersProvider>
+          <CartProvider>
+            <AuthProvider>
+              <WishlistProvider>
                 <Shell />
-              </AuthProvider>
-            </CartProvider>
-          </OrdersProvider>
-        </WishlistProvider>
+              </WishlistProvider>
+            </AuthProvider>
+          </CartProvider>
+        </OrdersProvider>
       </ToastProvider>
     </LanguageProvider>
   )

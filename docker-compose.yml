@@ -19,6 +19,7 @@ services:
       args:
         VITE_MEDUSA_BACKEND_URL: ${VITE_MEDUSA_BACKEND_URL:-https://apimedusa.winterarc.asia}
         VITE_MEDUSA_PUBLISHABLE_KEY: ${VITE_MEDUSA_PUBLISHABLE_KEY:-pk_24a9930319c7972857ec76bc441a0088526cfb83e3ccc8b7414e5930e751104a}
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
         VITE_SUPPORT_PHONE: ${VITE_SUPPORT_PHONE:-+959974880709}
     image: maxx-storefront:${TAG:-latest}
     container_name: maxx-storefront

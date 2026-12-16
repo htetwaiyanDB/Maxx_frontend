@@ -28,6 +28,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
   const image = product.images[0]
   const href = `/product/${product.id}`
   const variant = product.variants.find((entry) => entry.inventoryQuantity == null || entry.inventoryQuantity > 0)
+  const hasPrice = product.price > 0
   const saved = wishlist.has(product.id)
   const discountPercent =
     product.originalPrice && product.price > 0
@@ -90,26 +91,29 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
           )}
           {categoryLabel(product.categoryName, language)}
         </span>
+        {product.compatibility && <span className="product-fitment">
+          {product.compatibility.is_guaranteed ? t.compatibilityGuaranteed : product.compatibility.type === 'universal' ? (language === 'my' ? 'ဆိုင်ကယ်အမျိုးမျိုးအတွက်' : 'Universal fit') : t.compatibilityConfirmWithShop}
+        </span>}
         <h3>
           <a href={href} onClick={open}>
             {product.title}
           </a>
         </h3>
         <div className="product-price">
-          <strong>{formatPrice(product.price)}</strong>
-          {product.originalPrice && (
+          <strong>{hasPrice ? formatPrice(product.price) : t.priceUnavailable}</strong>
+          {hasPrice && product.originalPrice && (
             <s className="product-original-price">{formatPrice(product.originalPrice)}</s>
           )}
         </div>
         <button
           className="product-add"
           type="button"
-          aria-label={`${product.title} — ${t.addToCart}`}
-          disabled={!product.inStock || isBusy}
+          aria-label={`${product.title} — ${!hasPrice ? t.priceUnavailable : t.addToCart}`}
+          disabled={!variant || variant.price <= 0 || !product.inStock || isBusy}
           onClick={() => void add()}
         >
           <Plus size={15} aria-hidden="true" />
-          <span>{product.inStock ? t.addToCart : t.outOfStock}</span>
+          <span>{!hasPrice ? t.priceUnavailable : product.inStock ? t.addToCart : t.outOfStock}</span>
         </button>
       </div>
     </article>

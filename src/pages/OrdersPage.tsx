@@ -163,7 +163,7 @@ function OrdersList() {
   }
 
   return (
-    <>
+    <div className="orders-page">
       <div className="catalog-heading">
         <span className="eyebrow">{t.orders}</span>
         <h1>{t.ordersTitle}</h1>
@@ -286,7 +286,7 @@ function OrdersList() {
           )}
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -384,9 +384,11 @@ function SignInPanel() {
   }
 
   return (
-    <section className="profile-card" aria-label={t.ordersSignInTitle}>
-      <h2>{t.ordersSignInTitle}</h2>
-      <p className="filter-note">{t.ordersSignInText}</p>
+    <section className="profile-card orders-signin" aria-label={t.ordersSignInTitle}>
+      <div className="orders-signin-copy">
+        <h2>{t.ordersSignInTitle}</h2>
+        <p className="filter-note">{t.ordersSignInText}</p>
+      </div>
       <form className="sign-in-form" onSubmit={submit}>
         {!auth.challengeActive ? (
           <>
@@ -448,8 +450,10 @@ function SignInPanel() {
 }
 
 function ProfileCard() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const auth = useAuth()
+  const [name, setName] = useState('')
+  useEffect(() => { setName(auth.customer?.first_name ?? '') }, [auth.customer?.first_name])
   const saved = useMemo(() => readJson<{ id: string; name: string } | null>(STORAGE_KEYS.motorcycle, null), [])
 
   return (
@@ -473,6 +477,18 @@ function ProfileCard() {
               </li>
             )}
           </ul>
+          <form className="checkout-field" onSubmit={(event) => {
+            event.preventDefault()
+            void auth.updateProfile(name)
+          }}>
+            <label htmlFor="profile-name">{t.nameLabel}</label>
+            <input id="profile-name" value={name} maxLength={100} required
+              onChange={(event) => setName(event.target.value)} />
+            <button className="continue-shopping" type="submit" disabled={auth.isBusy}>
+              {language === 'my' ? 'á€¡á€™á€Šá€º á€žá€­á€™á€ºá€¸á€™á€Šá€º' : 'Save name'}
+            </button>
+          </form>
+          {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
           <button className="continue-shopping" type="button" onClick={auth.signOut}>
             {t.signOutLabel}
           </button>

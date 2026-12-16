@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Heart, ImageOff, Minus, Plus, ShieldCheck, ShoppingCart, TriangleAlert } from 'lucide-react'
 import { categoryLabel, fillTemplate } from '../i18n'
-import { fetchCatalog, findMatchingVariant, getRegion, mapStoreProduct, variantMatches } from '../lib/catalog'
-import { getProductCompatibility, getQuantityPriceTier, getStoreProduct } from '../lib/maxx-api'
+import { findMatchingVariant, getRegion, mapStoreProduct, variantMatches } from '../lib/catalog'
+import { getProductAttributes, getProductCompatibility, getQuantityPriceTier, getStoreProduct, type MaxxProductAttribute } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
 import { navigate } from '../lib/router'
 import { supportTelLink, supportViberLink } from '../lib/support'
@@ -26,6 +26,7 @@ export function ProductPage({ productId }: { productId: string }) {
   const [product, setProduct] = useState<ProductView | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [selection, setSelection] = useState<Record<string, string>>({})
   const [quantity, setQuantity] = useState(1)
   const [imageIndex, setImageIndex] = useState(0)
@@ -33,6 +34,16 @@ export function ProductPage({ productId }: { productId: string }) {
   const [tierError, setTierError] = useState('')
   const [compatibility, setCompatibility] = useState<MaxxCompatibility[]>([])
   const [compatibilityError, setCompatibilityError] = useState('')
+  const [attributes, setAttributes] = useState<MaxxProductAttribute[]>([])
+
+  useEffect(() => {
+    let active = true
+    setAttributes([])
+    void getProductAttributes(productId).then((result) => {
+      if (active) setAttributes(result.fields)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [productId])
 
   const debouncedQuantity = useDebouncedValue(quantity, 400)
 
@@ -45,16 +56,9 @@ export function ProductPage({ productId }: { productId: string }) {
     setImageIndex(0)
 
     const load = async () => {
-      try {
-        const { products } = await fetchCatalog()
-        const cached = products.find((item) => item.id === productId)
-        if (cached) return cached
-        const region = await getRegion()
-        const fresh = await getStoreProduct(productId, region.id)
-        return fresh ? mapStoreProduct(fresh) : null
-      } catch (caught) {
-        throw caught
-      }
+      const region = await getRegion()
+      const fresh = await getStoreProduct(productId, region.id)
+      return fresh ? mapStoreProduct(fresh) : null
     }
 
     load()
@@ -72,7 +76,7 @@ export function ProductPage({ productId }: { productId: string }) {
     return () => {
       cancelled = true
     }
-  }, [productId])
+  }, [productId, loadAttempt])
 
   const variant = useMemo(
     () => (product ? findMatchingVariant(product.variants, selection, product.options) : null),
@@ -145,7 +149,7 @@ export function ProductPage({ productId }: { productId: string }) {
       <ErrorState
         message={t.loadProductsError}
         retryLabel={t.retry}
-        onRetry={() => navigate('/products')}
+        onRetry={() => setLoadAttempt((value) => value + 1)}
       />
     )
   }
@@ -398,6 +402,14 @@ export function ProductPage({ productId }: { productId: string }) {
             <p className="filter-note">{compatibilityError || t.compatibilityEmpty}</p>
           )}
         </section>
+
+        {attributes.some((field) => field.value_my || field.value_en || field.value) && <section className="pd-description">
+          <h2>{language === 'my' ? 'á€‘á€¯á€á€ºá€€á€¯á€”á€ºá€¡á€á€»á€€á€ºá€¡á€œá€€á€ºá€™á€»á€¬á€¸' : 'Specifications'}</h2>
+          <dl className="detail-list">{attributes.filter((field) => field.value_my || field.value_en || field.value).map((field) => <div key={field.key}>
+            <dt>{language === 'my' ? field.label_my : field.label_en || field.label_my}</dt>
+            <dd>{(language === 'my' ? field.value_my : field.value_en) || field.value_en || field.value_my || String(field.value?.raw ?? '')}</dd>
+          </div>)}</dl>
+        </section>}
 
         {description && (
           <section className="pd-description">

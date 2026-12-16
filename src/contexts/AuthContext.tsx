@@ -7,6 +7,7 @@ import {
   requestPhoneOtpCode,
   saveAuthToken,
   verifyPhoneOtpCode,
+  updateCurrentCustomer,
 } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
 import { useLanguage } from './LanguageContext'
@@ -35,6 +36,7 @@ type AuthContextValue = {
   sendCode: (phone: string) => Promise<boolean>
   verifyCode: (code: string) => Promise<{ ok: boolean; cartTransferred: boolean }>
   changePhone: () => void
+  updateProfile: (firstName: string) => Promise<boolean>
   signOut: () => void
   clearError: () => void
 }
@@ -166,6 +168,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setVerifiedPhone('')
   }, [])
 
+  const updateProfile = useCallback(async (firstName: string): Promise<boolean> => {
+    if (!token || !firstName.trim() || firstName.trim().length > 100) return false
+    setIsBusy(true)
+    setError('')
+    try {
+      const { customer: updated } = await updateCurrentCustomer(firstName.trim(), token)
+      setCustomer(updated)
+      return true
+    } catch (cause) {
+      setError(describeError(cause, language, t.genericError))
+      return false
+    } finally {
+      setIsBusy(false)
+    }
+  }, [token, language, t.genericError])
+
   const signOut = useCallback(() => {
     clearAuthToken()
     setToken(null)
@@ -190,12 +208,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendCode,
       verifyCode,
       changePhone,
+      updateProfile,
       signOut,
       clearError: () => setError(''),
     }),
     [
       challenge,
       changePhone,
+      updateProfile,
       customer,
       error,
       expiresIn,

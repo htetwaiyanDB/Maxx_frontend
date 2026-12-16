@@ -9,8 +9,10 @@ import type {
   DeliveryPreference,
 } from '../types/maxx'
 
-const baseUrl = (import.meta.env.VITE_MEDUSA_BACKEND_URL || 'http://localhost:9000').replace(/\/$/, '')
-const publishableKey = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY
+// In local Vite development, /store is forwarded by the dev server so the
+// browser never has to make a cross-origin preflight request to Medusa.
+const baseUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_MEDUSA_BACKEND_URL || 'http://localhost:9000').replace(/\/$/, '')
+const publishableKey = import.meta.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY
 
 /**
  * Non-null when the build itself is broken (missing env values), which is the
@@ -20,11 +22,11 @@ const publishableKey = import.meta.env.VITE_MEDUSA_PUBLISHABLE_KEY
  * The catalog error card prints this so the cause is visible without DevTools.
  */
 export const backendConfigProblem: string | null = (() => {
-  if (/^(https?:\/\/)?(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseUrl)) {
+  if (!import.meta.env.DEV && /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseUrl)) {
     return `Backend URL is ${baseUrl}. Set VITE_MEDUSA_BACKEND_URL and redeploy.`
   }
   if (!publishableKey || publishableKey === 'pk_...' || publishableKey === 'undefined') {
-    return 'VITE_MEDUSA_PUBLISHABLE_KEY is missing. Set it and redeploy.'
+    return 'NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY or VITE_MEDUSA_PUBLISHABLE_KEY is missing. Set it and redeploy.'
   }
   return null
 })()
@@ -38,7 +40,7 @@ const MYANMAR_DIGITS = '၀၁၂၃၄၅၆၇၈၉'
 
 function storeHeaders(extra: Record<string, string> = {}): Record<string, string> {
   if (!publishableKey || publishableKey === 'pk_...') {
-    throw new Error('Set VITE_MEDUSA_PUBLISHABLE_KEY in the frontend .env file.')
+    throw new Error('Set NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY or VITE_MEDUSA_PUBLISHABLE_KEY in the frontend .env file.')
   }
   return { 'x-publishable-api-key': publishableKey, ...extra }
 }
@@ -46,8 +48,9 @@ function storeHeaders(extra: Record<string, string> = {}): Record<string, string
 async function readError(response: Response): Promise<Error> {
   const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null
   // MaxX routes answer with `{ code }` only, core routes with `{ message }`.
-  const error = new Error(body?.message || body?.code || `Medusa ${response.status}`) as Error & { code?: string }
+  const error = new Error(body?.message || body?.code || `Medusa ${response.status}`) as Error & { code?: string; status?: number }
   error.code = body?.code
+  error.status = response.status
   return error
 }
 
@@ -57,6 +60,153 @@ async function storeGet<T>(path: string, token?: string): Promise<T> {
   })
   if (!response.ok) throw await readError(response)
   return response.json() as Promise<T>
+}
+
+export type MaxxCatalogOptions = {
+  fallback?: boolean
+  categories: Array<{ id: string; name: string; name_my: string | null; image_url: string | null; parent_category_id: string | null }>
+  product_brands: string[]
+  motorcycle_brands: Array<{
+    id: string; name: string; name_my: string | null; name_en: string | null
+    models: Array<{ id: string; name: string; name_my: string | null; name_en: string | null; model_year: number | null; variant: string | null }>
+  }>
+}
+
+export type MaxxCatalogQuery = {
+  q?: string; category_id?: string; product_brand?: string; motorcycle_brand?: string
+  motorcycle_model?: string; model_year?: string; variant?: string
+  min_price?: string; max_price?: string; in_stock?: string; discounted?: string
+  sort?: string; limit?: string; offset?: string
+}
+
+export type MaxxCatalogProduct = StoreProduct & {
+  product_brand: string | null
+  min_price_mmk: number | null
+  is_discounted: boolean
+  in_stock: boolean
+  compatibility: { type: 'matched' | 'universal'; is_guaranteed: boolean } | null
+}
+
+function catalogSearch(query: MaxxCatalogQuery = {}) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) if (value) params.set(key, value)
+  const channel = import.meta.env.VITE_MEDUSA_SALES_CHANNEL_ID
+  if (channel) params.set('sales_channel_id', channel)
+  return params.toString()
+}
+
+export const getMaxxCatalogOptions = async (): Promise<MaxxCatalogOptions> => {
+  try {
+    return await storeGet<MaxxCatalogOptions>(`/store/maxx/catalog/options?${catalogSearch()}`)
+  } catch (error) {
+    if ((error as { status?: number }).status !== 404) throw error
+    const [categories, products, brands] = await Promise.all([
+      getStoreCategories(), getStoreProducts({ limit: 100 }), getMotorcycleBrands(),
+    ])
+    const motorcycleBrands = await Promise.all(brands.brands.map(async (brand) => {
+      const [response, fitments] = await Promise.all([
+        getMotorcycleModels({ brand_id: brand.id }), getProductsByMotorcycle(brand.id, undefined, brand.name),
+      ])
+      return { id: brand.id, name: brand.name, name_my: brand.name_my ?? null, name_en: brand.name_en ?? null,
+        count: fitments.count,
+        models: response.models.map((model) => ({ id: model.id, name: model.name, name_my: model.name_my, name_en: model.name_en, model_year: model.model_year, variant: model.variant })) }
+    }))
+    return {
+      categories: categories.map((item) => ({ id: item.id, name: item.name, name_my: null, image_url: null, parent_category_id: item.parent_category_id ?? null })),
+      product_brands: [...new Set(products.products.map((item) => String(item.metadata?.product_brand || item.metadata?.brand || item.collection?.title || '')).filter(Boolean))].sort(),
+      motorcycle_brands: motorcycleBrands.filter((item) => item.models.length > 0 && item.count > 0),
+      fallback: true,
+    }
+  }
+}
+
+export const getMaxxCatalog = async (query: MaxxCatalogQuery) => {
+  try {
+    const result = await storeGet<{ products: MaxxCatalogProduct[]; count: number; limit: number; offset: number }>(
+      `/store/maxx/catalog?${catalogSearch(query)}`,
+    )
+    const missingPrices = result.products.filter((product) =>
+      !Number.isFinite(Number(product.min_price_mmk)) || Number(product.min_price_mmk) <= 0 ||
+      !(product.variants ?? []).some((variant) => Number(variant.calculated_price?.calculated_amount) > 0),
+    )
+    if (!missingPrices.length) return result
+
+    // Some deployed catalog responses omit price context. Medusa's product
+    // endpoint calculates MMK prices when given the storefront region, so fill
+    // the current page in one batch instead of showing a false 0 MMK price.
+    const region = await getStoreRegion()
+    const pricedProducts = await getStoreProductsByIds(missingPrices.map((product) => product.id), region.id)
+    const pricedById = new Map(pricedProducts.map((product) => [product.id, product]))
+    return { ...result, products: result.products.map((product) => {
+      const priced = pricedById.get(product.id)
+      if (!priced) return product
+      const amounts = (priced.variants ?? [])
+        .map((variant) => Number(variant.calculated_price?.calculated_amount ?? NaN))
+        .filter((amount) => Number.isFinite(amount) && amount > 0)
+      return {
+        ...product,
+        variants: priced.variants ?? product.variants,
+        min_price_mmk: amounts.length ? Math.min(...amounts) : product.min_price_mmk,
+      }
+    }) }
+  } catch (error) {
+    if ((error as { status?: number }).status !== 404) throw error
+    return getLegacyCatalog(query)
+  }
+}
+
+async function getLegacyCatalog(query: MaxxCatalogQuery) {
+  const region = await getStoreRegion()
+  const products: StoreProduct[] = []
+  for (let offset = 0; offset < 500; offset += 100) {
+    const page = await getStoreProducts({ regionId: region.id, limit: 100, offset })
+    products.push(...page.products)
+    if (products.length >= page.count || !page.products.length) break
+  }
+  let matches: Array<MotorcycleProductMatch> | null = null
+  if (query.motorcycle_brand) {
+    const result = await getProductsByMotorcycle(query.motorcycle_brand, query.motorcycle_model || undefined)
+    matches = result.products
+  }
+  const matchById = new Map(matches?.map((item) => [item.id, item]) ?? [])
+  const text = (value: unknown) => String(value ?? '').toLocaleLowerCase()
+  const filtered = products.filter((product) => {
+    if (matches && !matchById.has(product.id)) return false
+    if (query.category_id && !(product.categories ?? []).some((item) => item.id === query.category_id)) return false
+    const brand = String(product.metadata?.product_brand || product.metadata?.brand || product.collection?.title || '')
+    if (query.product_brand && text(brand) !== text(query.product_brand)) return false
+    if (query.q) {
+      const haystack = [product.title, product.subtitle, product.description, product.handle, brand,
+        product.metadata?.name_my, product.metadata?.name_en,
+        ...(Array.isArray(product.metadata?.search_keywords) ? product.metadata.search_keywords : []),
+        ...(product.variants ?? []).map((variant) => variant.sku),
+        ...(product.categories ?? []).map((item) => item.name)].map(text).join(' ')
+      if (!haystack.includes(text(query.q))) return false
+    }
+    const amounts = (product.variants ?? []).map((variant) => Number(variant.calculated_price?.calculated_amount ?? variant.prices?.[0]?.amount ?? NaN)).filter(Number.isFinite)
+    if (query.min_price && !amounts.some((amount) => amount >= Number(query.min_price) && (!query.max_price || amount <= Number(query.max_price)))) return false
+    if (query.max_price && !query.min_price && !amounts.some((amount) => amount <= Number(query.max_price))) return false
+    if (query.in_stock === 'true' && !(product.variants ?? []).some((variant) => variant.manage_inventory === false || Number(variant.inventory_quantity) > 0)) return false
+    if (query.discounted === 'true' && !(product.variants ?? []).some((variant) => Number(variant.calculated_price?.original_amount ?? 0) > Number(variant.calculated_price?.calculated_amount ?? Infinity))) return false
+    return true
+  }).map((product): MaxxCatalogProduct => {
+    const variants = product.variants ?? []
+    const amounts = variants.map((variant) => Number(variant.calculated_price?.calculated_amount ?? variant.prices?.[0]?.amount ?? NaN)).filter(Number.isFinite)
+    const match = matchById.get(product.id)
+    return { ...product,
+      product_brand: String(product.metadata?.product_brand || product.metadata?.brand || product.collection?.title || '') || null,
+      min_price_mmk: amounts.length ? Math.min(...amounts) : null,
+      is_discounted: variants.some((variant) => Number(variant.calculated_price?.original_amount ?? 0) > Number(variant.calculated_price?.calculated_amount ?? Infinity)),
+      in_stock: variants.some((variant) => variant.manage_inventory === false || Number(variant.inventory_quantity) > 0),
+      compatibility: matches ? { type: 'matched', is_guaranteed: match?.is_guaranteed === true } : null,
+    }
+  })
+  if (query.sort === 'price_asc') filtered.sort((a, b) => (a.min_price_mmk ?? Infinity) - (b.min_price_mmk ?? Infinity))
+  else if (query.sort === 'price_desc') filtered.sort((a, b) => (b.min_price_mmk ?? -Infinity) - (a.min_price_mmk ?? -Infinity))
+  else filtered.sort((a, b) => text(b.created_at).localeCompare(text(a.created_at)))
+  const offset = Number(query.offset ?? 0)
+  const limit = Number(query.limit ?? 20)
+  return { products: filtered.slice(offset, offset + limit), count: filtered.length, limit, offset }
 }
 
 async function storePost<T>(
@@ -197,6 +347,26 @@ export const getMotorcycleModels = (query: { brand_id?: string; q?: string } = {
   const search = params.toString()
   return storeGet<{ models: MaxxMotorcycleModel[]; count: number }>(
     `/store/maxx/motorcycle-models${search ? `?${search}` : ''}`,
+  )
+}
+
+export type MotorcycleProductMatch = {
+  id: string
+  title: string
+  handle: string | null
+  thumbnail: string | null
+  description: string | null
+  is_guaranteed: boolean
+}
+
+export const getProductsByMotorcycle = (brandId: string, modelId?: string, brand?: string, model?: string) => {
+  const params = new URLSearchParams({ brand_id: brandId, brand: brand || brandId })
+  if (modelId) {
+    params.set('model_id', modelId)
+    params.set('model', model || modelId)
+  }
+  return storeGet<{ products: MotorcycleProductMatch[]; count: number }>(
+    `/store/maxx/products-by-motorcycle?${params}`,
   )
 }
 
@@ -514,7 +684,7 @@ export type StoreProduct = {
  * product card has something to render and the brand/category line is filled in.
  */
 const PRODUCT_FIELDS =
-  '*variants.calculated_price,+variants.inventory_quantity,+variants.sku,+variants.options,+metadata,+tags,*categories,*images,+options'
+  '*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.sku,+variants.options,+metadata,+tags,*categories,*images,+options'
 const PRODUCT_FIELDS_FALLBACK = '*variants.calculated_price,+variants.inventory_quantity,+metadata,+tags'
 
 async function getProductsWithFields<T>(path: string): Promise<T> {
@@ -566,12 +736,17 @@ export async function getStoreProduct(id: string, regionId?: string): Promise<St
 
 export async function getStoreProductsByIds(ids: string[], regionId?: string): Promise<StoreProduct[]> {
   if (!ids.length) return []
-  const search = new URLSearchParams({ limit: String(Math.min(ids.length, 100)) })
-  for (const id of ids.slice(0, 100)) search.append('id[]', id)
-  if (regionId) search.set('region_id', regionId)
-  search.set('fields', PRODUCT_FIELDS)
-  const result = await getProductsWithFields<{ products?: StoreProduct[] }>(`/store/products?${search}`)
-  return result.products ?? []
+  const products: StoreProduct[] = []
+  for (let index = 0; index < ids.length; index += 100) {
+    const batch = ids.slice(index, index + 100)
+    const search = new URLSearchParams({ limit: String(batch.length) })
+    for (const id of batch) search.append('id[]', id)
+    if (regionId) search.set('region_id', regionId)
+    search.set('fields', PRODUCT_FIELDS)
+    const result = await getProductsWithFields<{ products?: StoreProduct[] }>(`/store/products?${search}`)
+    products.push(...(result.products ?? []))
+  }
+  return products
 }
 
 export async function getStoreCategories(): Promise<StoreProductCategory[]> {
@@ -617,6 +792,7 @@ export type CreateMaxxOrderInput = {
   region: string
   township: string
   deliveryPreference: DeliveryPreference
+  transportGateId?: string
   voucherCode?: string
   note?: string
 }
@@ -637,6 +813,7 @@ export const createMaxxOrder = (input: CreateMaxxOrderInput, token: string) =>
       region: input.region,
       township: input.township,
       delivery_preference: input.deliveryPreference,
+      ...(input.transportGateId ? { transport_gate_id: input.transportGateId } : {}),
       ...(input.voucherCode ? { voucher_code: input.voucherCode } : {}),
       ...(input.note ? { note: input.note } : {}),
     },
@@ -670,3 +847,33 @@ export const cancelMaxxOrder = (orderId: string, token: string) =>
 
 
 
+
+export const getMyWishlist = (token: string, offset = 0) =>
+  storeGet<{ product_ids: string[]; count: number }>(`/store/maxx/wishlist?limit=100&offset=${offset}`, token)
+
+export const saveWishlistProduct = (productId: string, token: string) =>
+  storePost<{ product_id: string; saved: boolean }>('/store/maxx/wishlist', { product_id: productId }, token)
+
+export const removeWishlistProduct = (productId: string, token: string) =>
+  storeDelete<{ product_id: string; saved: boolean }>(`/store/maxx/wishlist/${encodeURIComponent(productId)}`, token)
+export const getPublishedSiteContent = async <T>(key: string): Promise<{ content_my: T; content_en: T } | null> => {
+  try {
+    return await storeGet<{ content_my: T; content_en: T }>(`/store/maxx/content/${encodeURIComponent(key)}`)
+  } catch (cause) {
+    if ((cause as { status?: number }).status === 404) return null
+    throw cause
+  }
+}
+export type MaxxTransportGate = { id: string; code: string; company_name: string; gate_name: string; region: string; township: string | null }
+export const getTransportGates = (region: string) =>
+  storeGet<{ gates: MaxxTransportGate[]; count: number }>(`/store/maxx/transport-gates?region=${encodeURIComponent(region)}&limit=100`)
+export const updateCurrentCustomer = (firstName: string, token: string) =>
+  storePost<{ customer: { id: string; email: string | null; phone: string | null; first_name: string | null } }>(
+    '/store/customers/me', { first_name: firstName }, token,
+  )
+export type MaxxAfterSalesCase = { id: string; case_type: string; status: string; notes: string | null; created_at: string; resolution: { decision?: string; note?: string } | null }
+export const getAfterSalesCases = (orderId: string, token: string) =>
+  storeGet<{ cases: MaxxAfterSalesCase[]; count: number }>(`/store/orders/${encodeURIComponent(orderId)}/after-sales?limit=30`, token)
+export type MaxxProductAttribute = { key: string; label_my: string; label_en: string | null; value_my: string | null; value_en: string | null; value: { raw?: string | number | boolean } | null }
+export const getProductAttributes = (productId: string) =>
+  storeGet<{ fields: MaxxProductAttribute[] }>(`/store/maxx/products/${encodeURIComponent(productId)}/attributes`)
