@@ -2,7 +2,7 @@
  * Region/State reference data.
  *
  * The backend accepts `region` as free text (max 120 chars) and has no location
- * API yet (see API_INTEGRATION_GAP_REPORT.md GAP-7), so this list is the
+ * API yet, so this list is the
  * client-supplied reference set: Myanmar's 7 states, 7 regions and the union
  * territory. `value` is the English name because that is what staff-facing
  * order records already use. Township stays free text — no township dataset is

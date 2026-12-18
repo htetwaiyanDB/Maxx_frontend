@@ -56,7 +56,7 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | null>(null)
 
-type LineFacts = { sku: string | null; inventory: number | null; handle: string | null }
+type LineFacts = { sku: string | null; inventory: number | null; handle: string | null; titleMy: string | null }
 
 const token = () => getAuthToken() ?? undefined
 
@@ -101,6 +101,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             sku: variant.sku,
             inventory: variant.inventoryQuantity,
             handle: product.handle,
+            titleMy: product.titleMy,
           }
         }
       }
@@ -248,7 +249,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         variantId: item.variant_id ?? null,
         productId: item.product_id ?? null,
         title: item.title ?? '',
-        productTitle: item.product_title ?? item.title ?? '',
+        productTitle: language === 'my' && extra?.titleMy
+          ? extra.titleMy : item.product_title ?? item.title ?? '',
         variantTitle: item.variant_title ?? null,
         sku: extra?.sku ?? null,
         thumbnail: item.thumbnail ?? null,
@@ -259,7 +261,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         inventoryQuantity: extra?.inventory ?? null,
       }
     })
-  }, [cart, facts])
+  }, [cart, facts, language])
 
   const itemCount = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines])
 

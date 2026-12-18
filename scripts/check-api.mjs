@@ -104,8 +104,8 @@ if (regionId) {
   }
 }
 
-// Optional: the custom MaxX routes. A 404 here means the backend needs
-// BACKEND_CHANGES_REQUIRED.md deployed; the rest of the storefront still works.
+// Optional: the custom MaxX routes. A 404 means the deployed backend does not
+// expose that route; check the integration handoff before relying on it.
 for (const path of ['/store/maxx/brands', '/store/maxx/compatibility']) {
   try {
     const probe = await call(path)

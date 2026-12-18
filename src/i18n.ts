@@ -8,6 +8,14 @@
 
 export type Language = 'my' | 'en'
 
+/** Translate only Medusa's generic placeholder labels; keep variant values unchanged. */
+export function productOptionLabel(value: string, language: Language): string {
+  if (language !== 'my') return value
+  if (value === 'Default option') return 'မူလရွေးချယ်မှု'
+  if (value === 'Default option value') return 'မူလတန်ဖိုး'
+  return value
+}
+
 const my = {
   /* chrome */
   languageName: 'မြန်မာ',
@@ -64,7 +72,7 @@ const my = {
   callUs: 'ဖုန်းခေါ်ရန်',
   promoBadge: 'အထူးကမ်းလှမ်းချက်',
   promoTitle: '၁၅၀,၀၀၀ ကျပ်အထက် အော်ဒါများ အခမဲ့ ပို့ဆောင်ခြင်း',
-  promoText: 'ပစ္စည်းများ ရွေးချယ်ပြီး အော်ဒါတင်လိုက်ပါ။ ပို့ဆောင်ခကို Viber မှတဆင့် အတည်ပြုပေးပါမည်။',
+  promoText: 'ပစ္စည်းများ ရွေးချယ်ပြီး အော်ဒါတင်လိုက်ပါ။ ပို့ဆောင်ခကို Viber မှတစ်ဆင့် အတည်ပြုပေးပါမည်။',
   garage: 'ကားဂိုဒေါင်မှ',
   newsletterTitle: 'စီးနင်းမှုကောင်းဖို့ ပစ္စည်းကောင်းလိုသည်။',
   newsletterText: 'ပစ္စည်းအသစ်များ၊ စီးနင်းမှုအကြံပြုချက်များနှင့် အထူးလျှော့ဈေးများ ရယူပါ။',
@@ -149,10 +157,10 @@ const my = {
   wishlistRemove: 'နှစ်သက်စာရင်းမှ ဖယ်ရှားရန်',
   optionsTitle: 'ရွေးချယ်စရာများ',
   selectOption: 'ရွေးပါ',
-  tierTitle: 'အရေအတွက်အလိုက် စျေးနှုန်း',
+  tierTitle: 'အရေအတွက်အလိုက် ဈေးနှုန်း',
   tierApplied: '{qty} လုံးမှစ၍ တစ်လုံးလျှင် {price}',
-  tierNotApplied: 'ဤအရေအတွက်အတွက် အထူးစျေးနှုန်း မရှိပါ။',
-  tierNote: 'အရေအတွက်အလိုက် စျေးနှုန်းကို အော်ဒါတင်ချိန်တွင် အတည်ပြုပါမည်။',
+  tierNotApplied: 'ဤအရေအတွက်အတွက် အထူးဈေးနှုန်း မရှိပါ။',
+  tierNote: 'အရေအတွက်အလိုက် ဈေးနှုန်းကို အော်ဒါတင်ချိန်တွင် အတည်ပြုပါမည်။',
   compatibilityTitle: 'ကိုက်ညီသော ဆိုင်ကယ်များ',
   compatibilityEmpty: 'ဤပစ္စည်းအတွက် ဆိုင်ကယ်ကိုက်ညီမှု အချက်အလက် မရှိသေးပါ။',
   compatibilityGuaranteed: 'ကိုက်ညီမှု အတည်ပြုထားသည်',
@@ -181,17 +189,17 @@ const my = {
   deliveryToConfirm: 'Viber မှ အတည်ပြုမည်',
   total: 'စုစုပေါင်း',
   checkout: 'ငွေရှင်းရန် ဆက်လုပ်ပါ',
-  voucherLabel: 'ဗောချာ ကုဒ်',
+  voucherLabel: 'ဘောက်ချာ ကုဒ်',
   voucherPlaceholder: 'ဥပမာ MAXX10',
-  applyVoucher: 'ဗောချာ ထည့်ရန်',
-  removeVoucher: 'ဗောချာ ဖယ်ရှားရန်',
-  voucherPending: 'ဗောချာ “{code}” ကို အော်ဒါတင်ချိန်တွင် အတည်ပြုပါမည်။',
-  voucherHint: 'ဗောချာ အကျုံးဝင်မှုနှင့် လျှော့ဈေးကို အော်ဒါတင်ချိန်တွင်သာ အတည်ပြုနိုင်ပါသည်။',
+  applyVoucher: 'ဘောက်ချာ ထည့်ရန်',
+  removeVoucher: 'ဘောက်ချာ ဖယ်ရှားရန်',
+  voucherPending: 'ဘောက်ချာ “{code}” ကို အော်ဒါတင်ချိန်တွင် အတည်ပြုပါမည်။',
+  voucherHint: 'ဘောက်ချာ အကျုံးဝင်မှုနှင့် လျှော့ဈေးကို အော်ဒါတင်ချိန်တွင်သာ အတည်ပြုနိုင်ပါသည်။',
   stockWarning: 'လက်ကျန် မလုံလောက်ပါ — အရေအတွက် လျှော့ပါ',
   lineStockLeft: 'လက်ကျန် {count} ခု',
   cartBusy: 'မွမ်းမံနေသည်…',
-  cartStockError: 'လက်ကျန်နှင့် စျေးနှုန်းကို ပြန်စစ်ပြီးပါပြီ။ ပြောင်းလဲမှုများကို စစ်ဆေးပါ။',
-  cartDeliveryNote: 'ပို့ဆောင်ခကို Viber မှတဆင့် အတည်ပြုပါမည်။',
+  cartStockError: 'လက်ကျန်နှင့် ဈေးနှုန်းကို ပြန်စစ်ပြီးပါပြီ။ ပြောင်းလဲမှုများကို စစ်ဆေးပါ။',
+  cartDeliveryNote: 'ပို့ဆောင်ခကို Viber မှတစ်ဆင့် အတည်ပြုပါမည်။',
   viewCart: 'ဈေးခြင်း ကြည့်ရန်',
 
   /* checkout */
@@ -234,7 +242,7 @@ const my = {
   deliveryDirectText: 'မြို့တွင်း တိုက်ရိုက် ပို့ဆောင်ပေးမည်။',
   deliveryConsult: 'ဆိုင်နှင့် တိုင်ပင်ရန်',
   deliveryConsultText: 'ပို့ဆောင်မှု နည်းလမ်းကို Viber မှ ဆိုင်နှင့် တိုင်ပင်ပါ။',
-  deliveryDetailsNote: 'ပို့ဆောင်မှု အသေးစိတ် (အိမ်နံပါတ်၊ လမ်း၊ ဂိတ်) ကို Viber မှတဆင့် အတည်ပြုပါမည်။',
+  deliveryDetailsNote: 'ပို့ဆောင်မှု အသေးစိတ် (အိမ်နံပါတ်၊ လမ်း၊ ဂိတ်) ကို Viber မှတစ်ဆင့် အတည်ပြုပါမည်။',
   deliveryConfirmNotice: 'ပို့ဆောင်ခနှင့် ပို့ဆောင်မှု အသေးစိတ်ကို Viber မှ အတည်ပြုပါမည်။',
   noteLabel: 'မှတ်ချက် (မလိုအပ်ပါ)',
   notePlaceholder: 'ဥပမာ ညနေ ၅ နာရီနောက် ဖုန်းဆက်ပါ',
@@ -266,8 +274,8 @@ const my = {
   paySlipTitle: 'ငွေချေစာမှတ်တမ်း',
   downloadPaySlip: 'ငွေချေစာမှတ်တမ်း ဒေါင်းလုဒ်',
   downloadingPaySlip: 'ဒေါင်းလုဒ် လုပ်နေသည်…',
-  paySlipDownloaded: 'ငွေချေစာမှတ်တမ် ဒေါင်းလုဒ် ပြီးပါပြီ။',
-  paySlipError: 'ငွေချေစာမှတ်တမ် ဒေါင်းလုဒ် မလုပ်နိုင်ပါ။ ထပ်စမ်းပါ။',
+  paySlipDownloaded: 'ငွေချေစာမှတ်တမ်း ဒေါင်းလုဒ် ပြီးပါပြီ။',
+  paySlipError: 'ငွေချေစာမှတ်တမ်း ဒေါင်းလုဒ် မလုပ်နိုင်ပါ။ ထပ်စမ်းပါ။',
   paySlipSaveNote: 'ဒေါင်းလုဒ်လုပ်ထားသော ပုံကို Viber မှ ဆိုင်သို့ ပို့နိုင်ပါသည်။',
   statusTitle: 'အခြေအနေ',
   editLabel: 'ပြောင်းရန်',
@@ -294,7 +302,7 @@ const my = {
   reorderAdded: 'လက်ကျန်ရှိသော ပစ္စည်းများကို ဈေးခြင်းထဲ ထည့်ပြီးပါပြီ။',
   reorderSkipped: 'ပစ္စည်း {count} မျိုးကို လက်ကျန်မရှိ၍ မထည့်နိုင်ပါ။',
   reorderNone: 'ဤအော်ဒါရှိ ပစ္စည်းများကို ယခု မှာယူ၍ မရပါ။',
-  reorderPriceNote: 'ပြန်မှာယူသောအခါ လက်ရှိ စျေးနှုန်းနှင့် လက်ကျန်ကို အသုံးပြုပါသည်။',
+  reorderPriceNote: 'ပြန်မှာယူသောအခါ လက်ရှိ ဈေးနှုန်းနှင့် လက်ကျန်ကို အသုံးပြုပါသည်။',
   cancelOrder: 'အော်ဒါ ပယ်ဖျက်ရန်',
   cancelConfirm: 'အော်ဒါ ပယ်ဖျက်မည်လား?',
   cancelConfirmText: 'ပယ်ဖျက်ပြီးနောက် ပြန်လည် မရယူနိုင်ပါ။',

@@ -299,6 +299,7 @@ export type ProductOptionView = {
 export type ProductView = {
   id: string
   title: string
+  titleMy: string | null
   handle: string | null
   description: string | null
   brand: string

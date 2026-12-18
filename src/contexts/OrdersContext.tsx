@@ -5,10 +5,9 @@ import { STORAGE_KEYS, readJson, writeJson } from '../lib/storage'
 /**
  * Order snapshot kept on the device.
  *
- * The MaxX backend has no store endpoint to list orders yet
- * (API_INTEGRATION_GAP_REPORT.md GAP-1/GAP-2), so the payload returned by
- * `POST /store/maxx/checkout` is the only real order data available. The phone
- * number is stripped before storing; nothing here is presented as server-synced.
+ * Checkout snapshots are retained for a guest or a temporary API failure.
+ * Signed-in order reads use the server endpoints in OrdersPage. The phone
+ * number is stripped before a snapshot is stored on the device.
  */
 export type StoredOrder = Omit<MaxxPublicOrder, 'phone_number'>
 

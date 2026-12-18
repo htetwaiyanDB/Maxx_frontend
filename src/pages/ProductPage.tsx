@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Heart, ImageOff, Minus, Plus, ShieldCheck, ShoppingCart, TriangleAlert } from 'lucide-react'
-import { categoryLabel, fillTemplate } from '../i18n'
+import { categoryLabel, fillTemplate, productOptionLabel } from '../i18n'
 import { findMatchingVariant, getRegion, mapStoreProduct, variantMatches } from '../lib/catalog'
 import { getProductAttributes, getProductCompatibility, getQuantityPriceTier, getStoreProduct, type MaxxProductAttribute } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
@@ -192,7 +192,7 @@ export function ProductPage({ productId }: { productId: string }) {
           {images.length ? (
             <img
               src={images[imageIndex] ?? images[0]}
-              alt={product.title}
+              alt={language === 'my' ? product.titleMy || product.title : product.title}
               loading="eager"
               decoding="async"
               onError={(event) => {
@@ -214,7 +214,7 @@ export function ProductPage({ productId }: { productId: string }) {
                 type="button"
                 className={index === imageIndex ? 'is-active' : ''}
                 onClick={() => setImageIndex(index)}
-                aria-label={`${product.title} ${index + 1}`}
+                aria-label={`${language === 'my' ? product.titleMy || product.title : product.title} ${index + 1}`}
                 aria-pressed={index === imageIndex}
               >
                 <img src={image} alt="" loading="lazy" />
@@ -239,7 +239,7 @@ export function ProductPage({ productId }: { productId: string }) {
           {product.brand}
           {product.categoryName ? ` · ${categoryLabel(product.categoryName, language)}` : ''}
         </span>
-        <h1>{product.title}</h1>
+        <h1>{language === 'my' ? product.titleMy || product.title : product.title}</h1>
 
         <div className="pd-meta">
           <span>
@@ -270,7 +270,7 @@ export function ProductPage({ productId }: { productId: string }) {
             <h2>{t.optionsTitle}</h2>
             {product.options.map((option) => (
               <fieldset key={option.id}>
-                <legend>{option.title}</legend>
+                <legend>{productOptionLabel(option.title, language)}</legend>
                 <div className="pd-option-values">
                   {option.values.map((value) => {
                     const active = selection[option.id] === value
@@ -284,7 +284,7 @@ export function ProductPage({ productId }: { productId: string }) {
                         aria-pressed={active}
                         onClick={() => setSelection((current) => ({ ...current, [option.id]: value }))}
                       >
-                        {value}
+                        {productOptionLabel(value, language)}
                       </button>
                     )
                   })}

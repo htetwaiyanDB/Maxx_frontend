@@ -26,6 +26,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
   const [imageBroken, setImageBroken] = useState(false)
 
   const image = product.images[0]
+  const displayTitle = language === 'my' ? product.titleMy || product.title : product.title
   const href = `/product/${product.id}`
   const variant = product.variants.find((entry) => entry.inventoryQuantity == null || entry.inventoryQuantity > 0)
   const hasPrice = product.price > 0
@@ -50,11 +51,11 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
   return (
     <article className="product-card" style={{ animationDelay: `${index * 45}ms` }}>
       <div className="product-media">
-        <a href={href} onClick={open} className="product-image-link" aria-label={product.title}>
+        <a href={href} onClick={open} className="product-image-link" aria-label={displayTitle}>
           {image && !imageBroken ? (
             <img
               src={image}
-              alt={product.title}
+              alt={displayTitle}
               loading="lazy"
               decoding="async"
               onError={() => setImageBroken(true)}
@@ -96,7 +97,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         </span>}
         <h3>
           <a href={href} onClick={open}>
-            {product.title}
+            {displayTitle}
           </a>
         </h3>
         <div className="product-price">
@@ -108,7 +109,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         <button
           className="product-add"
           type="button"
-          aria-label={`${product.title} — ${!hasPrice ? t.priceUnavailable : t.addToCart}`}
+          aria-label={`${displayTitle} — ${!hasPrice ? t.priceUnavailable : t.addToCart}`}
           disabled={!variant || variant.price <= 0 || !product.inStock || isBusy}
           onClick={() => void add()}
         >

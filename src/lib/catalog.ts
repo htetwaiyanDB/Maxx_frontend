@@ -188,6 +188,8 @@ export function mapStoreProduct(product: StoreProduct): ProductView {
   return {
     id: product.id,
     title: product.title,
+    titleMy: typeof product.metadata?.name_my === 'string' && product.metadata.name_my.trim()
+      ? product.metadata.name_my.trim() : null,
     handle: product.handle ?? null,
     description: product.description ?? null,
     brand,

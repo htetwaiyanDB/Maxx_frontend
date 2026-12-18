@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ShoppingCart, Tag, Trash2, X } from 'lucide-react'
 import type { MaxxPublicOrder } from '../../types/maxx'
 import { navigate } from '../../lib/router'
-import { fillTemplate } from '../../i18n'
+import { fillTemplate, productOptionLabel } from '../../i18n'
 import { useCart } from '../../contexts/CartContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { ConfirmDialog } from '../common/ConfirmDialog'
@@ -12,7 +12,7 @@ import { CheckoutFlow } from '../checkout/CheckoutFlow'
 import { OrderConfirmation } from '../checkout/OrderConfirmation'
 
 export function CartDrawer() {
-  const { t, formatPrice } = useLanguage()
+  const { t, language, formatPrice } = useLanguage()
   const cart = useCart()
   const [completed, setCompleted] = useState<MaxxPublicOrder | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
@@ -118,7 +118,7 @@ export function CartDrawer() {
                           <span>
                             {line.sku ? `SKU ${line.sku}` : ''}
                             {line.sku && line.variantTitle ? ' · ' : ''}
-                            {line.variantTitle ?? ''}
+                            {line.variantTitle ? productOptionLabel(line.variantTitle, language) : ''}
                           </span>
                           <h3>{line.productTitle}</h3>
                           <strong>{formatPrice(line.unitPrice)}</strong>
