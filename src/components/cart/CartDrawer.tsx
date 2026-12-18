@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, ShoppingCart, Tag, Trash2, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, ShoppingCart, Tag, Trash2, X } from 'lucide-react'
 import type { MaxxPublicOrder } from '../../types/maxx'
 import { navigate } from '../../lib/router'
 import { fillTemplate, productOptionLabel } from '../../i18n'
@@ -122,7 +122,7 @@ export function CartDrawer() {
                           </span>
                           <h3>{line.productTitle}</h3>
                           <strong>{formatPrice(line.unitPrice)}</strong>
-                          <span className="cart-line-total">{formatPrice(line.lineTotal)}</span>
+                          {line.quantity > 1 && <span className="cart-line-total">{formatPrice(line.lineTotal)}</span>}
                           {outOfStock && (
                             <p className="cart-stock-warning" role="alert">
                               {fillTemplate(t.lineStockLeft, { count: line.inventoryQuantity ?? 0 })}
@@ -154,68 +154,67 @@ export function CartDrawer() {
                 </div>
 
                 <div className="cart-summary">
-                  <form
-                    className="voucher-form"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      cart.setVoucherCode(voucherInput)
-                      setVoucherInput('')
-                    }}
-                  >
-                    <label htmlFor="voucher-code">{t.voucherLabel}</label>
-                    <div>
-                      <input
-                        id="voucher-code"
-                        value={voucherInput}
-                        onChange={(event) => setVoucherInput(event.target.value)}
-                        placeholder={t.voucherPlaceholder}
-                        autoComplete="off"
-                        maxLength={60}
-                      />
-                      <button type="submit" aria-label={t.applyVoucher}>
-                        <Tag size={14} aria-hidden="true" /> {t.applyVoucher}
-                      </button>
+                  <details className="cart-voucher">
+                    <summary>
+                      <span><Tag size={15} aria-hidden="true" /> {t.voucherLabel}</span>
+                      <span className="cart-voucher-status">{cart.voucherCode || t.voucherPlaceholder}</span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </summary>
+                    <div className="cart-voucher-content">
+                      <form
+                        className="voucher-form"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          cart.setVoucherCode(voucherInput)
+                          setVoucherInput('')
+                        }}
+                      >
+                        <input
+                          id="voucher-code"
+                          aria-label={t.voucherLabel}
+                          value={voucherInput}
+                          onChange={(event) => setVoucherInput(event.target.value)}
+                          placeholder={t.voucherPlaceholder}
+                          autoComplete="off"
+                          maxLength={60}
+                        />
+                        <button type="submit" aria-label={t.applyVoucher}>
+                          {t.applyVoucher}
+                        </button>
+                      </form>
+                      {cart.voucherCode && (
+                        <p className="voucher-pending">
+                          {fillTemplate(t.voucherPending, { code: cart.voucherCode })}{' '}
+                          <button type="button" onClick={() => cart.setVoucherCode('')}>
+                            {t.removeVoucher}
+                          </button>
+                        </p>
+                      )}
+                      <p className="cart-voucher-hint">{cart.voucherHint}</p>
                     </div>
-                  </form>
-                  {cart.voucherCode && (
-                    <p className="voucher-pending">
-                      {fillTemplate(t.voucherPending, { code: cart.voucherCode })}{' '}
-                      <button type="button" onClick={() => cart.setVoucherCode('')}>
-                        {t.removeVoucher}
-                      </button>
-                    </p>
-                  )}
+                  </details>
 
-                  <div>
-                    <span>{t.subtotal}</span>
-                    <strong>{formatPrice(cart.subtotal)}</strong>
+                  <div className="cart-totals">
+                    <div><span>{t.subtotal}</span><strong>{formatPrice(cart.subtotal)}</strong></div>
+                    {cart.discountTotal > 0 && (
+                      <div><span>{t.discount}</span><strong>-{formatPrice(cart.discountTotal)}</strong></div>
+                    )}
+                    <div className="cart-delivery-row"><span>{t.deliveryFee}</span><strong>{t.deliveryToConfirm}</strong></div>
+                    <div className="cart-summary-total"><span>{t.total}</span><strong>{formatPrice(cart.total)}</strong></div>
                   </div>
-                  {cart.discountTotal > 0 && (
-                    <div>
-                      <span>{t.discount}</span>
-                      <strong>-{formatPrice(cart.discountTotal)}</strong>
-                    </div>
-                  )}
-                  <div>
-                    <span>{t.deliveryFee}</span>
-                    <strong>{t.deliveryToConfirm}</strong>
+                  <div className="cart-summary-actions">
+                    <button
+                      className="checkout-button"
+                      type="button"
+                      disabled={cart.isBusy}
+                      onClick={() => cart.setView('checkout')}
+                    >
+                      {t.checkout} <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                    <button className="continue-shopping" type="button" onClick={close}>
+                      {t.continueShopping}
+                    </button>
                   </div>
-                  <div className="cart-summary-total">
-                    <span>{t.total}</span>
-                    <strong>{formatPrice(cart.total)}</strong>
-                  </div>
-                  <p>{cart.voucherHint}</p>
-                  <button
-                    className="checkout-button"
-                    type="button"
-                    disabled={cart.isBusy}
-                    onClick={() => cart.setView('checkout')}
-                  >
-                    {t.checkout} <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                  <button className="continue-shopping" type="button" onClick={close}>
-                    {t.continueShopping}
-                  </button>
                 </div>
               </>
             )}
