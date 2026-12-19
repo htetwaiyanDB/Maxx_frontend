@@ -41,7 +41,7 @@ type CartContextValue = {
   isBusy: boolean
   error: string
   voucherCode: string
-  voucherStatus: 'idle' | 'checking' | 'valid' | 'invalid'
+  voucherStatus: 'idle' | 'checking' | 'preview' | 'valid' | 'invalid'
   voucherError: string
   voucherHint: string
   setVoucherCode: (code: string) => void
@@ -308,7 +308,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const currentVoucherResult = voucherResult?.key === voucherKey ? voucherResult : null
   const voucherStatus = !voucherKey ? 'idle' : currentVoucherResult?.quote
-    ? 'valid' : currentVoucherResult?.error ? 'invalid' : 'checking'
+    ? currentVoucherResult.quote.requires_auth ? 'preview' : 'valid'
+    : currentVoucherResult?.error ? 'invalid' : 'checking'
   const voucherError = currentVoucherResult?.error ?? ''
   const subtotal = currentVoucherResult?.quote?.subtotal_mmk ?? cartSubtotal
   const discountTotal = currentVoucherResult?.quote?.discount_mmk ?? Number(cart?.discount_total ?? 0)

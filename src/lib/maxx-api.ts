@@ -512,6 +512,7 @@ export type MaxxCart = {
 
 export type MaxxVoucherQuote = {
   valid: true
+  requires_auth: boolean
   code: string
   subtotal_mmk: number
   discount_mmk: number

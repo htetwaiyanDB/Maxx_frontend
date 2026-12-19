@@ -3,6 +3,7 @@
 
 :root {
   --maxx-radius: 10px;
+  --maxx-savings: #1c7a52;
 }
 
 /* ---------- shared states ---------- */
@@ -4249,6 +4250,9 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
   font-size: 13px;
   text-align: right;
   line-height: 1.45;
+}
+.cart-summary .cart-totals .cart-discount-row strong {
+  color: var(--maxx-savings);
 }
 .cart-summary .cart-totals .cart-delivery-row strong {
   color: #526071;

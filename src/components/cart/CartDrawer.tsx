@@ -186,6 +186,8 @@ export function CartDrawer() {
                         <p className="voucher-pending">
                           {cart.voucherStatus === 'valid'
                             ? fillTemplate(t.voucherApplied, { code: cart.voucherCode })
+                            : cart.voucherStatus === 'preview'
+                              ? fillTemplate(t.voucherPreview, { code: cart.voucherCode })
                             : cart.voucherStatus === 'checking' ? t.voucherChecking : cart.voucherCode}{' '}
                           <button type="button" onClick={() => cart.setVoucherCode('')}>
                             {t.removeVoucher}
@@ -193,14 +195,16 @@ export function CartDrawer() {
                         </p>
                       )}
                       {cart.voucherError && <p className="cart-stock-warning cart-error" role="alert">{cart.voucherError}</p>}
-                      {cart.voucherStatus === 'valid' && <p className="cart-voucher-hint">{cart.voucherHint}</p>}
+                      {cart.voucherStatus === 'preview' && <p className="cart-voucher-hint">{t.voucherAuthRequired}</p>}
+                      {(cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') &&
+                        <p className="cart-voucher-hint">{cart.voucherHint}</p>}
                     </div>
                   </details>
 
                   <div className="cart-totals" aria-live="polite">
                     <div><span>{t.subtotal}</span><strong>{formatPrice(cart.subtotal)}</strong></div>
-                    {(cart.discountTotal > 0 || cart.voucherStatus === 'valid') && (
-                      <div><span>{t.discount}</span><strong>-{formatPrice(cart.discountTotal)}</strong></div>
+                    {(cart.discountTotal > 0 || cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') && (
+                      <div className="cart-discount-row"><span>{t.discount}</span><strong>-{formatPrice(cart.discountTotal)}</strong></div>
                     )}
                     <div className="cart-delivery-row"><span>{t.deliveryFee}</span><strong>{t.deliveryToConfirm}</strong></div>
                     <div className="cart-summary-total"><span>{t.payableTotal}</span><strong>{formatPrice(cart.total)}</strong></div>
