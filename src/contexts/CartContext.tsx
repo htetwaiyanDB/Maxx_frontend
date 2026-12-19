@@ -14,8 +14,10 @@ import {
   deleteCartLineItem,
   getAuthToken,
   getCart,
+  quoteMaxxVoucher,
   updateCartLineItem,
   type MaxxCart,
+  type MaxxVoucherQuote,
 } from '../lib/maxx-api'
 import { fetchCatalog, getRegion } from '../lib/catalog'
 import { describeError } from '../lib/errors'
@@ -39,6 +41,8 @@ type CartContextValue = {
   isBusy: boolean
   error: string
   voucherCode: string
+  voucherStatus: 'idle' | 'checking' | 'valid' | 'invalid'
+  voucherError: string
   voucherHint: string
   setVoucherCode: (code: string) => void
   addItem: (input: { variantId: string; quantity?: number }) => Promise<boolean>
@@ -72,6 +76,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   const [voucherCode, setVoucherCodeState] = useState(() => readText(STORAGE_KEYS.voucher))
+  const [voucherRevision, setVoucherRevision] = useState(0)
+  const [voucherResult, setVoucherResult] = useState<{
+    key: string
+    quote?: MaxxVoucherQuote
+    error?: string
+  } | null>(null)
   const [view, setView] = useState<CartView>('cart')
   const [isOpen, setIsOpen] = useState(false)
   const chain = useRef<Promise<void>>(Promise.resolve())
@@ -234,6 +244,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!id) return
     try {
       setCart(await getCart(id, token()))
+      setVoucherRevision((revision) => revision + 1)
     } catch {
       forgetCart()
     }
@@ -265,14 +276,43 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const itemCount = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines])
 
-  const subtotal = useMemo(() => {
+  const cartSubtotal = useMemo(() => {
     const fromCart = cart?.item_subtotal ?? cart?.subtotal
     if (fromCart != null) return Number(fromCart)
     return lines.reduce((sum, line) => sum + line.lineTotal, 0)
   }, [cart, lines])
 
-  const discountTotal = Number(cart?.discount_total ?? 0)
-  const total = Number(cart?.total ?? Math.max(subtotal - discountTotal, 0))
+  const voucherKey = useMemo(() => {
+    if (!voucherCode || !cart?.id || !cart.items?.length) return ''
+    return JSON.stringify([cart.id, voucherCode, voucherRevision,
+      cart.items.map((item) => [item.id, item.quantity, item.unit_price])])
+  }, [cart, voucherCode, voucherRevision])
+
+  useEffect(() => {
+    if (!voucherKey || !cartId || !voucherCode) return
+    let cancelled = false
+    setVoucherResult(null)
+    void quoteMaxxVoucher(cartId, voucherCode, token()).then(
+      (quote) => {
+        if (!cancelled) setVoucherResult({ key: voucherKey, quote })
+      },
+      (caught) => {
+        if (!cancelled) setVoucherResult({
+          key: voucherKey,
+          error: describeError(caught, language, t.genericError),
+        })
+      },
+    )
+    return () => { cancelled = true }
+  }, [cartId, language, t.genericError, voucherCode, voucherKey])
+
+  const currentVoucherResult = voucherResult?.key === voucherKey ? voucherResult : null
+  const voucherStatus = !voucherKey ? 'idle' : currentVoucherResult?.quote
+    ? 'valid' : currentVoucherResult?.error ? 'invalid' : 'checking'
+  const voucherError = currentVoucherResult?.error ?? ''
+  const subtotal = currentVoucherResult?.quote?.subtotal_mmk ?? cartSubtotal
+  const discountTotal = currentVoucherResult?.quote?.discount_mmk ?? Number(cart?.discount_total ?? 0)
+  const total = currentVoucherResult?.quote?.total_mmk ?? Number(cart?.total ?? Math.max(cartSubtotal - discountTotal, 0))
 
   /** Re-checks the cart against the server and catalog stock before checkout. */
   const revalidate = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
@@ -300,6 +340,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setVoucherCode = useCallback((code: string) => {
     const cleaned = code.trim().toUpperCase().slice(0, 60)
     setVoucherCodeState(cleaned)
+    setVoucherRevision((revision) => revision + 1)
     writeText(STORAGE_KEYS.voucher, cleaned)
   }, [])
 
@@ -324,6 +365,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       isBusy,
       error,
       voucherCode,
+      voucherStatus,
+      voucherError,
       voucherHint: t.voucherHint,
       setVoucherCode,
       addItem,
@@ -365,6 +408,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       total,
       view,
       voucherCode,
+      voucherStatus,
+      voucherError,
     ],
   )
 

@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(result.token)
         setVerifiedPhone(result.challenge.phone_number)
         setChallenge(null)
-        if (result.cart_transferred) await refreshCart()
+        if (cartId) await refreshCart()
         return { ok: true, cartTransferred: Boolean(result.cart_transferred) }
       } catch (caught) {
         setError(describeError(caught, language, t.genericError))

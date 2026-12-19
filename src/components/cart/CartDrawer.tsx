@@ -184,29 +184,32 @@ export function CartDrawer() {
                       </form>
                       {cart.voucherCode && (
                         <p className="voucher-pending">
-                          {fillTemplate(t.voucherPending, { code: cart.voucherCode })}{' '}
+                          {cart.voucherStatus === 'valid'
+                            ? fillTemplate(t.voucherApplied, { code: cart.voucherCode })
+                            : cart.voucherStatus === 'checking' ? t.voucherChecking : cart.voucherCode}{' '}
                           <button type="button" onClick={() => cart.setVoucherCode('')}>
                             {t.removeVoucher}
                           </button>
                         </p>
                       )}
-                      <p className="cart-voucher-hint">{cart.voucherHint}</p>
+                      {cart.voucherError && <p className="cart-stock-warning cart-error" role="alert">{cart.voucherError}</p>}
+                      {cart.voucherStatus === 'valid' && <p className="cart-voucher-hint">{cart.voucherHint}</p>}
                     </div>
                   </details>
 
-                  <div className="cart-totals">
+                  <div className="cart-totals" aria-live="polite">
                     <div><span>{t.subtotal}</span><strong>{formatPrice(cart.subtotal)}</strong></div>
-                    {cart.discountTotal > 0 && (
+                    {(cart.discountTotal > 0 || cart.voucherStatus === 'valid') && (
                       <div><span>{t.discount}</span><strong>-{formatPrice(cart.discountTotal)}</strong></div>
                     )}
                     <div className="cart-delivery-row"><span>{t.deliveryFee}</span><strong>{t.deliveryToConfirm}</strong></div>
-                    <div className="cart-summary-total"><span>{t.total}</span><strong>{formatPrice(cart.total)}</strong></div>
+                    <div className="cart-summary-total"><span>{t.payableTotal}</span><strong>{formatPrice(cart.total)}</strong></div>
                   </div>
                   <div className="cart-summary-actions">
                     <button
                       className="checkout-button"
                       type="button"
-                      disabled={cart.isBusy}
+                      disabled={cart.isBusy || cart.voucherStatus === 'checking'}
                       onClick={() => cart.setView('checkout')}
                     >
                       {t.checkout} <ArrowRight size={16} aria-hidden="true" />

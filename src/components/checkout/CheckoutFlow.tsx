@@ -115,6 +115,10 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
   }
 
   const placeOrder = async () => {
+    if (cart.voucherStatus === 'checking' || cart.voucherStatus === 'invalid') {
+      setFormError(cart.voucherError || t.voucherChecking)
+      return
+    }
     if (!auth.token || !auth.verifiedPhone) {
       setStep('otp')
       return
@@ -440,7 +444,7 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
               <span>{t.subtotal}</span>
               <strong>{formatPrice(cart.subtotal)}</strong>
             </div>
-            {cart.discountTotal > 0 && (
+            {(cart.discountTotal > 0 || cart.voucherStatus === 'valid') && (
               <div>
                 <span>{t.discount}</span>
                 <strong>-{formatPrice(cart.discountTotal)}</strong>
@@ -451,16 +455,19 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
               <strong>{t.deliveryToConfirm}</strong>
             </div>
             <div className="checkout-totals-grand">
-              <span>{t.total}</span>
+              <span>{t.payableTotal}</span>
               <strong>{formatPrice(cart.total)}</strong>
             </div>
           </div>
 
           {cart.voucherCode ? (
-            <p className="checkout-hint">{fillTemplate(t.voucherPending, { code: cart.voucherCode })}</p>
+            <p className="checkout-hint">{cart.voucherStatus === 'checking'
+              ? t.voucherChecking
+              : fillTemplate(t.voucherPending, { code: cart.voucherCode })}</p>
           ) : (
             <p className="checkout-hint">{t.voucherHint}</p>
           )}
+          {cart.voucherError && <p className="checkout-error" role="alert">{cart.voucherError}</p>}
           <p className="checkout-hint">{t.reviewStatement}</p>
 
           {formError && (
@@ -470,7 +477,7 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
           )}
 
           <div className="checkout-actions">
-            <button className="checkout-button" type="button" onClick={() => void placeOrder()} disabled={isSubmitting}>
+            <button className="checkout-button" type="button" onClick={() => void placeOrder()} disabled={isSubmitting || cart.voucherStatus === 'checking' || cart.voucherStatus === 'invalid'}>
               {isSubmitting ? t.placingOrder : t.placeOrder} <ArrowRight size={16} aria-hidden="true" />
             </button>
             <div className="checkout-actions-row">

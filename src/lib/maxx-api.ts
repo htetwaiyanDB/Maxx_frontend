@@ -510,6 +510,17 @@ export type MaxxCart = {
   payment_collection?: { id: string } | null
 }
 
+export type MaxxVoucherQuote = {
+  valid: true
+  code: string
+  subtotal_mmk: number
+  discount_mmk: number
+  total_mmk: number
+}
+
+export const quoteMaxxVoucher = (cartId: string, code: string, token?: string) =>
+  storePost<MaxxVoucherQuote>('/store/maxx/vouchers/validate', { cart_id: cartId, code }, token)
+
 
 export type MaxxShippingOption = {
   id: string
