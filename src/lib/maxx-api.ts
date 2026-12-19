@@ -510,6 +510,20 @@ export type MaxxCart = {
   payment_collection?: { id: string } | null
 }
 
+export type MaxxCartTaxBreakdown = {
+  cart_id: string
+  subtotal_mmk: number
+  tax_total_mmk: number
+  total_mmk: number
+  rate_percent: number | null
+}
+
+export const getCartTaxBreakdown = (cartId: string, token?: string) =>
+  storeGet<MaxxCartTaxBreakdown>(
+    `/store/maxx/carts/${encodeURIComponent(cartId)}/tax-breakdown`,
+    token,
+  )
+
 export type MaxxVoucherQuote = {
   valid: true
   requires_auth: boolean

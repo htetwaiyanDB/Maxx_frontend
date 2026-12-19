@@ -4149,6 +4149,15 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
 .cart-line-actions {
   margin-top: 3px;
 }
+.cart-item-copy .cart-line-total {
+  display: block;
+  margin: 2px 0 0;
+  color: #526071;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .cart-line-actions .quantity-controls {
   margin-top: 0;
 }
@@ -4234,7 +4243,35 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
 }
 .cart-summary .cart-totals {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+}
+.pricing-breakdown-heading {
+  margin: 0 0 2px;
+  color: #17202c;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pricing-breakdown > .pricing-row {
+  gap: 12px;
+  line-height: 1.5;
+}
+.pricing-breakdown > .pricing-row span {
+  min-width: 0;
+}
+.pricing-breakdown > .pricing-row strong {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pricing-breakdown .cart-discount-row strong,
+.order-panel .pricing-breakdown .cart-discount-row strong {
+  color: var(--maxx-savings);
+}
+.pricing-tax-note {
+  margin: 2px 0 0;
+  color: #526071;
+  font-size: 11px;
+  line-height: 1.5;
 }
 .cart-totals > div {
   display: flex;

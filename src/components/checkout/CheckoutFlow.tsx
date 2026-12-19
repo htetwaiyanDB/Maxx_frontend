@@ -9,6 +9,7 @@ import { checkoutAttemptKey, checkoutFingerprint, clearCheckoutAttempt } from '.
 import type { DeliveryChoice, MaxxPublicOrder } from '../../types/maxx'
 import { useAuth } from '../../contexts/AuthContext'
 import { useCart } from '../../contexts/CartContext'
+import { CartPriceBreakdown } from '../cart/CartPriceBreakdown'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useOrders } from '../../contexts/OrdersContext'
 import { useToast } from '../../contexts/ToastContext'
@@ -433,32 +434,13 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
                   <span>
                     {line.productTitle} × {line.quantity}
                   </span>
-                  <strong>{formatPrice(line.lineTotal)}</strong>
+                  <strong>{formatPrice(line.unitPrice * line.quantity)}</strong>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="checkout-totals">
-            <div>
-              <span>{t.subtotal}</span>
-              <strong>{formatPrice(cart.subtotal)}</strong>
-            </div>
-            {(cart.discountTotal > 0 || cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') && (
-              <div>
-                <span>{t.discount}</span>
-                <strong>-{formatPrice(cart.discountTotal)}</strong>
-              </div>
-            )}
-            <div>
-              <span>{t.deliveryFee}</span>
-              <strong>{t.deliveryToConfirm}</strong>
-            </div>
-            <div className="checkout-totals-grand">
-              <span>{t.payableTotal}</span>
-              <strong>{formatPrice(cart.total)}</strong>
-            </div>
-          </div>
+          <CartPriceBreakdown variant="checkout" />
 
           {cart.voucherCode ? (
             <p className="checkout-hint">{cart.voucherStatus === 'checking'

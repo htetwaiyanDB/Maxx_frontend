@@ -10,6 +10,7 @@ import { EmptyState, InlineLoader } from '../common/States'
 import { QuantityStepper } from '../common/QuantityStepper'
 import { CheckoutFlow } from '../checkout/CheckoutFlow'
 import { OrderConfirmation } from '../checkout/OrderConfirmation'
+import { CartPriceBreakdown } from './CartPriceBreakdown'
 
 export function CartDrawer() {
   const { t, language, formatPrice } = useLanguage()
@@ -122,7 +123,7 @@ export function CartDrawer() {
                           </span>
                           <h3>{line.productTitle}</h3>
                           <strong>{formatPrice(line.unitPrice)}</strong>
-                          {line.quantity > 1 && <span className="cart-line-total">{formatPrice(line.lineTotal)}</span>}
+                          {line.quantity > 1 && <span className="cart-line-total">× {line.quantity} = {formatPrice(line.unitPrice * line.quantity)}</span>}
                           {outOfStock && (
                             <p className="cart-stock-warning" role="alert">
                               {fillTemplate(t.lineStockLeft, { count: line.inventoryQuantity ?? 0 })}
@@ -201,14 +202,7 @@ export function CartDrawer() {
                     </div>
                   </details>
 
-                  <div className="cart-totals" aria-live="polite">
-                    <div><span>{t.subtotal}</span><strong>{formatPrice(cart.subtotal)}</strong></div>
-                    {(cart.discountTotal > 0 || cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') && (
-                      <div className="cart-discount-row"><span>{t.discount}</span><strong>-{formatPrice(cart.discountTotal)}</strong></div>
-                    )}
-                    <div className="cart-delivery-row"><span>{t.deliveryFee}</span><strong>{t.deliveryToConfirm}</strong></div>
-                    <div className="cart-summary-total"><span>{t.payableTotal}</span><strong>{formatPrice(cart.total)}</strong></div>
-                  </div>
+                  <CartPriceBreakdown variant="cart" />
                   <div className="cart-summary-actions">
                     <button
                       className="checkout-button"
