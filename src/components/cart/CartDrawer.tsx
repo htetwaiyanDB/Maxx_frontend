@@ -20,6 +20,7 @@ export function CartDrawer() {
   const [voucherInput, setVoucherInput] = useState('')
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const drawerRef = useRef<HTMLElement | null>(null)
+  const voucherDetailsRef = useRef<HTMLDetailsElement | null>(null)
   const { isOpen, closeCart } = cart
 
   useEffect(() => {
@@ -40,8 +41,9 @@ export function CartDrawer() {
       if (pendingRemoval) return
       if (event.key === 'Escape') closeCart()
       if (event.key !== 'Tab') return
-      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
-      if (!focusable?.length) return
+      const focusable = Array.from(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])') ?? [])
+        .filter((element) => element.getClientRects().length > 0)
+      if (!focusable.length) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
       if (event.shiftKey && document.activeElement === first) {
@@ -55,6 +57,15 @@ export function CartDrawer() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, closeCart, pendingRemoval])
+
+  useEffect(() => {
+    const details = voucherDetailsRef.current
+    if ((cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') && details?.open) {
+      const focusWasInside = details.contains(document.activeElement)
+      details.open = false
+      if (focusWasInside) details.querySelector('summary')?.focus()
+    }
+  }, [cart.voucherCode, cart.voucherStatus])
 
   if (!isOpen) return null
 
@@ -155,11 +166,25 @@ export function CartDrawer() {
                 </div>
 
                 <div className="cart-summary">
-                  <details className="cart-voucher">
+                  <details
+                    className={`cart-voucher${cart.voucherStatus === 'valid' ? ' is-applied' : cart.voucherStatus === 'preview' ? ' is-preview' : ''}`}
+                    ref={voucherDetailsRef}
+                    onToggle={(event) => {
+                      if (event.currentTarget.open) setVoucherInput(cart.voucherCode)
+                    }}
+                  >
                     <summary>
-                      <span><Tag size={15} aria-hidden="true" /> {t.voucherLabel}</span>
-                      <span className="cart-voucher-status">{cart.voucherCode || t.voucherPlaceholder}</span>
-                      <ChevronDown size={16} aria-hidden="true" />
+                      <span className="cart-voucher-main">
+                        {cart.voucherStatus === 'valid' ? <Check size={17} aria-hidden="true" /> : <Tag size={16} aria-hidden="true" />}
+                        <span className="cart-voucher-label">{cart.voucherCode ? t.voucherLabel : t.voucherAddLabel}</span>
+                        {cart.voucherCode && <b className="cart-voucher-code">{cart.voucherCode}</b>}
+                      </span>
+                      {(cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') && cart.discountTotal > 0 && (
+                        <strong className="cart-voucher-saving">-{formatPrice(cart.discountTotal)}</strong>
+                      )}
+                      <span className="cart-voucher-edit">
+                        {cart.voucherCode ? t.voucherEditLabel : <ChevronDown size={16} aria-hidden="true" />}
+                      </span>
                     </summary>
                     <div className="cart-voucher-content">
                       <form
@@ -184,23 +209,15 @@ export function CartDrawer() {
                         </button>
                       </form>
                       {cart.voucherCode && (
-                        <p className="voucher-pending">
-                          {cart.voucherStatus === 'valid'
-                            ? fillTemplate(t.voucherApplied, { code: cart.voucherCode })
-                            : cart.voucherStatus === 'preview'
-                              ? fillTemplate(t.voucherPreview, { code: cart.voucherCode })
-                            : cart.voucherStatus === 'checking' ? t.voucherChecking : cart.voucherCode}{' '}
-                          <button type="button" onClick={() => cart.setVoucherCode('')}>
-                            {t.removeVoucher}
-                          </button>
-                        </p>
+                        <div className="cart-voucher-form-footer">
+                          <span>{cart.voucherStatus === 'checking' ? t.voucherChecking : cart.voucherStatus === 'preview' ? t.voucherAuthRequired : ''}</span>
+                          <button type="button" onClick={() => cart.setVoucherCode('')}>{t.removeVoucher}</button>
+                        </div>
                       )}
                       {cart.voucherError && <p className="cart-stock-warning cart-error" role="alert">{cart.voucherError}</p>}
-                      {cart.voucherStatus === 'preview' && <p className="cart-voucher-hint">{t.voucherAuthRequired}</p>}
-                      {(cart.voucherStatus === 'valid' || cart.voucherStatus === 'preview') &&
-                        <p className="cart-voucher-hint">{cart.voucherHint}</p>}
                     </div>
                   </details>
+                  {cart.voucherStatus === 'preview' && <p className="cart-voucher-preview-note">{t.voucherPreviewShort}</p>}
 
                   <CartPriceBreakdown variant="cart" />
                   <div className="cart-summary-actions">

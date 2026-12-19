@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useCart } from '../../contexts/CartContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { fillTemplate } from '../../i18n'
@@ -52,9 +53,8 @@ export function CartPriceBreakdown({ variant }: Props) {
   const displayedItemAmount = cart.lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
   const taxAlreadyInItemPrices = showTax && Math.abs(displayedItemAmount - (baseSubtotal + tax)) < 1
 
-  return (
+  const breakdown = (
     <div className={variant === 'cart' ? 'cart-totals pricing-breakdown' : 'checkout-totals pricing-breakdown'} aria-live="polite">
-      {variant === 'cart' && <h3 className="pricing-breakdown-heading">{t.reviewTotals}</h3>}
       <div className="pricing-row">
         <span>{showTax ? t.subtotalExcludingTax : t.itemPrices}</span>
         <strong>{formatPrice(itemAmount)}</strong>
@@ -75,11 +75,39 @@ export function CartPriceBreakdown({ variant }: Props) {
         <span>{t.deliveryFee}</span>
         <strong>{shipping > 0 ? `+${formatPrice(shipping)}` : t.deliveryToConfirm}</strong>
       </div>
-      <div className={variant === 'cart' ? 'pricing-row cart-summary-total' : 'pricing-row checkout-totals-grand'}>
-        <span>{t.payableTotal}</span>
+      {variant === 'checkout' && (
+        <div className="pricing-row checkout-totals-grand">
+          <span>{t.payableTotal}</span>
+          <strong>{formatPrice(cart.total)}</strong>
+        </div>
+      )}
+      {taxAlreadyInItemPrices && <p className="pricing-tax-note">{variant === 'cart' ? t.taxIncludedBrief : t.taxIncludedInPrices}</p>}
+    </div>
+  )
+
+  if (variant === 'checkout') return breakdown
+
+  const compactTax = showTax ? `${taxLabel} ${taxAlreadyInItemPrices ? t.taxIncludedSuffix : t.taxCalculatedSuffix}` : ''
+  const compactDelivery = shipping > 0 ? `${t.deliveryFee} +${formatPrice(shipping)}` : `${t.deliveryFee} ${t.deliveryToConfirm}`
+
+  return (
+    <div className="cart-price-compact">
+      <div className="cart-price-payable" aria-live="polite">
+        <span>{shipping > 0 ? t.payableTotal : t.itemPayableTotal}</span>
         <strong>{formatPrice(cart.total)}</strong>
       </div>
-      {taxAlreadyInItemPrices && <p className="pricing-tax-note">{t.taxIncludedInPrices}</p>}
+      <p className="cart-price-note">
+        {compactTax && <><span>{compactTax}</span><span aria-hidden="true"> · </span></>}
+        <span>{compactDelivery}</span>
+      </p>
+      <details className="cart-price-details">
+        <summary>
+          <span className="cart-price-details-closed">{t.pricingDetailsShow}</span>
+          <span className="cart-price-details-open">{t.pricingDetailsHide}</span>
+          <ChevronDown size={17} aria-hidden="true" />
+        </summary>
+        {breakdown}
+      </details>
     </div>
   )
 }
