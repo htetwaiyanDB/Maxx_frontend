@@ -4118,21 +4118,24 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
   flex: 1 1 auto;
   min-height: 90px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding-bottom: 8px;
 }
-.cart-items::-webkit-scrollbar {
-  width: 6px;
-}
-.cart-items::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: #c8ced7;
+.cart-items::-webkit-scrollbar,
+.cart-summary::-webkit-scrollbar {
+  display: none;
 }
 .cart-item {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
   gap: 12px;
   padding: 10px;
   border: 1px solid #e7e9ed;
@@ -4152,6 +4155,7 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
 }
 .cart-item-copy h3 {
   margin: 3px 0 4px;
+  overflow-wrap: anywhere;
 }
 .cart-line-actions {
   margin-top: 3px;
@@ -4173,7 +4177,10 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
   bottom: auto;
   flex: 0 0 auto;
   max-height: calc(100dvh - 225px);
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 10px 22px 14px;
   background: #fff;
 }
