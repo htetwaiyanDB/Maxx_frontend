@@ -317,5 +317,27 @@ check('only links an http(s) consignment receipt', () => {
   )
 })
 
+check('keeps the same tax breakdown before and after a voucher quote', () => {
+  const base = {
+    baseSubtotal: 218095, tax: 10905, shipping: 0,
+    baseDiscount: 0, baseTotal: 229000,
+  }
+  equal(
+    lib.deriveCartPricing({ ...base, displayDiscount: 0, displayTotal: 229000 }),
+    { showTax: true, itemAmount: 218095 },
+    'cart before voucher',
+  )
+  equal(
+    lib.deriveCartPricing({ ...base, displayDiscount: 50000, displayTotal: 179000 }),
+    { showTax: true, itemAmount: 218095 },
+    'cart after voucher',
+  )
+  equal(
+    lib.deriveCartPricing({ ...base, displayDiscount: 50000, displayTotal: 178000 }),
+    { showTax: false, itemAmount: 228000 },
+    'unreconciled quote does not show a misleading tax split',
+  )
+})
+
 console.log(failures === 0 ? 'ALL LOGIC TESTS PASSED' : `${failures} LOGIC TEST(S) FAILED`)
 process.exit(failures === 0 ? 0 : 1)

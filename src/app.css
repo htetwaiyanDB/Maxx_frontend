@@ -4244,6 +4244,7 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
 .cart-summary .cart-totals {
   display: grid;
   gap: 6px;
+  width: 100%;
 }
 .pricing-breakdown-heading {
   margin: 0 0 2px;
@@ -4252,6 +4253,9 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
   font-weight: 700;
 }
 .pricing-breakdown > .pricing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
   gap: 12px;
   line-height: 1.5;
 }
@@ -4260,8 +4264,19 @@ html[lang='my'] :is(.filter-field, .order-panel h3, .pay-slip-block-title) {
 }
 .pricing-breakdown > .pricing-row strong {
   min-width: 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  text-align: right;
+}
+.cart-summary .pricing-breakdown > .cart-summary-total strong {
+  font-size: 19px;
+}
+.order-panel .pricing-breakdown > .pricing-row {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.order-panel .pricing-breakdown > .checkout-totals-grand strong {
+  font-size: 19px;
 }
 .pricing-breakdown .cart-discount-row strong,
 .order-panel .pricing-breakdown .cart-discount-row strong {
