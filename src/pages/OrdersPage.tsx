@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'r
 import {
   ArrowRight,
   ImageOff,
+  LogOut,
   MessageCircle,
   Package,
+  Pencil,
   Phone,
   RefreshCw,
   Search,
   ShoppingBag,
   TriangleAlert,
+  UserRound,
 } from 'lucide-react'
 import { cancelMaxxOrder, getMaxxOrderDetail, getMyMaxxOrders } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
@@ -450,53 +453,43 @@ function SignInPanel() {
 }
 
 function ProfileCard() {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const auth = useAuth()
   const [name, setName] = useState('')
   useEffect(() => { setName(auth.customer?.first_name ?? '') }, [auth.customer?.first_name])
   const saved = useMemo(() => readJson<{ id: string; name: string } | null>(STORAGE_KEYS.motorcycle, null), [])
 
   return (
-    <section className="profile-card" aria-label={t.profileTitle}>
-      <h2>{t.profileTitle}</h2>
-      {auth.isAuthenticated ? (
-        <>
-          <ul className="detail-list">
-            <li>
-              <span>{t.nameLabel}</span>
-              <strong>{auth.customer?.first_name ?? '—'}</strong>
-            </li>
-            <li>
-              <span>{t.verifiedPhoneLabel}</span>
-              <strong>{auth.verifiedPhone || '—'}</strong>
-            </li>
-            {saved?.name && (
-              <li>
-                <span>{t.savedMotorcycleLabel}</span>
-                <strong>{saved.name}</strong>
-              </li>
-            )}
-          </ul>
-          <form className="checkout-field" onSubmit={(event) => {
-            event.preventDefault()
-            void auth.updateProfile(name)
-          }}>
-            <label htmlFor="profile-name">{t.nameLabel}</label>
+    <section className="profile-card account-card" aria-label={t.profileTitle}>
+      <div className="account-card-main">
+        <span className="account-avatar" aria-hidden="true"><UserRound size={24} /></span>
+        <div className="account-identity">
+          <span className="account-eyebrow">{t.profileTitle}</span>
+          <h2>{auth.customer?.first_name || t.verifiedPhoneLabel}</h2>
+          <p>{auth.verifiedPhone}</p>
+        </div>
+        <button className="account-signout" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
+          <LogOut size={16} aria-hidden="true" /> {t.signOutLabel}
+        </button>
+      </div>
+      {saved?.name && <p className="account-motorcycle">{t.savedMotorcycleLabel}: <strong>{saved.name}</strong></p>}
+      <details className="account-edit">
+        <summary><Pencil size={15} aria-hidden="true" /> {t.profileEditName}</summary>
+        <form className="checkout-field" onSubmit={(event) => {
+          event.preventDefault()
+          void auth.updateProfile(name)
+        }}>
+          <label htmlFor="profile-name">{t.nameLabel}</label>
+          <div className="account-edit-row">
             <input id="profile-name" value={name} maxLength={100} required
               onChange={(event) => setName(event.target.value)} />
             <button className="continue-shopping" type="submit" disabled={auth.isBusy}>
-              {language === 'my' ? 'á€¡á€™á€Šá€º á€žá€­á€™á€ºá€¸á€™á€Šá€º' : 'Save name'}
+              {t.saveName}
             </button>
-          </form>
-          {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
-          <button className="continue-shopping" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
-            {t.signOutLabel}
-          </button>
-        </>
-      ) : (
-        <p className="filter-note">{t.profileGuest}</p>
-      )}
-      <p className="filter-note">{t.ordersServerGap}</p>
+          </div>
+        </form>
+      </details>
+      {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
     </section>
   )
 }

@@ -304,7 +304,7 @@ const my = {
 
   /* orders & after-sales */
   ordersTitle: 'သင့်အော်ဒါများ',
-  ordersIntro: 'ဖုန်းနံပါတ် အတည်ပြုထားပါက ဆာဗာတွင် သိမ်းထားသော အော်ဒါအားလုံးကို ဤနေရာတွင် ကြည့်နိုင်ပါသည်။ အကောင့်မဝင်ထားပါက ဤစက်ပစ္စည်းတွင် သိမ်းထားသော အော်ဒါများကို ပြပါသည်။',
+  ordersIntro: 'ဖုန်းနံပါတ် အတည်ပြုပြီးပါက သင့်အော်ဒါအားလုံးကို ဤနေရာတွင် ကြည့်နိုင်ပါသည်။ အော်ဒါနံပါတ်ရှိလျှင် အကောင့်မဝင်ဘဲလည်း ခြေရာခံနိုင်ပါသည်။',
   ordersEmpty: 'အော်ဒါ မရှိသေးပါ',
   ordersEmptyText: 'ပစ္စည်းများ ရွေးချယ်ပြီး ပထမဆုံး အော်ဒါကို တင်ပါ။',
   ordersDeviceNote: 'ဤစက်ပစ္စည်းတွင် သိမ်းထားသော အော်ဒါများ — ဖုန်းနံပါတ် မသိမ်းထားပါ။',
@@ -355,6 +355,8 @@ const my = {
   paymentNote: 'ငွေပေးချေမှု အခြေအနေကို ဆိုင်မှ အတည်ပြုပါမည်။',
   orderStatusGap: 'အခြေအနေ အသစ်များကို ဆိုင်မှ မွမ်းမံပါသည်။',
   profileTitle: 'သင့်အကောင့်',
+  profileEditName: 'အမည်ပြင်ရန်',
+  saveName: 'အမည်သိမ်းရန်',
   profileGuest: 'အထောက်အထား မရှိသေးပါ။ အော်ဒါတင်ချိန်တွင် ဖုန်းနံပါတ် အတည်ပြုပါ။',
   signOutLabel: 'ထွက်ရန်',
   savedMotorcycleLabel: 'သိမ်းထားသော ဆိုင်ကယ်',
@@ -751,7 +753,7 @@ const en: Dictionary = {
   orderSummaryTitle: 'Order summary',
 
   ordersTitle: 'My orders',
-  ordersIntro: 'Once your phone number is verified, every order saved on the server appears here. While signed out, only the orders stored on this device are shown.',
+  ordersIntro: 'Verify your phone to see all your orders here. You can also track an order without signing in if you have its order number.',
   ordersEmpty: 'No orders yet',
   ordersEmptyText: 'Pick your parts and place your first order.',
   ordersDeviceNote: 'Orders stored on this device — the phone number is never stored.',
@@ -802,6 +804,8 @@ const en: Dictionary = {
   paymentNote: 'Payment status is confirmed by the shop.',
   orderStatusGap: 'New statuses are updated by the shop.',
   profileTitle: 'Your account',
+  profileEditName: 'Edit name',
+  saveName: 'Save name',
   profileGuest: 'Not signed in yet. Verify your phone when you place an order.',
   signOutLabel: 'Sign out',
   savedMotorcycleLabel: 'Saved motorcycle',
