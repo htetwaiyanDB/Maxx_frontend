@@ -43,6 +43,9 @@ import { OrderTimeline } from '../features/orders/OrderTimeline'
 
 const PAGE_SIZE = 20
 
+const orderTotalLabel = (amount: number | null | undefined, formatPrice: (value: number) => string) =>
+  typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? formatPrice(amount) : '—'
+
 function OrderItemThumbnail({ sources }: { sources: (string | null | undefined)[] }) {
   const [failedSources, setFailedSources] = useState<string[]>([])
   const imageSrc = [...new Set(sources.filter((value): value is string => Boolean(value)))].find(
@@ -243,21 +246,32 @@ function OrdersList() {
         <section className="order-list" aria-label={t.ordersTitle}>
           {orders.map((order) => (
             <article className="order-card" key={order.id}>
-              <header>
-                <strong>{order.display_id}</strong>
-                <span>{formatDate(order.created_at, language)}</span>
+              <header className="order-card-top">
+                <div className="order-card-identity">
+                  <strong>{order.display_id}</strong>
+                  <span>{formatDate(order.created_at, language)}</span>
+                </div>
+                <OrderStageChip
+                  orderStatus={order.order_status}
+                  paymentStatus={order.payment_status}
+                  deliveryStatus={order.delivery_status}
+                />
               </header>
-              <p>
-                {order.items.length} {t.items}
-              </p>
-              <OrderStageChip
-                orderStatus={order.order_status}
-                paymentStatus={order.payment_status}
-                deliveryStatus={order.delivery_status}
-              />
-              <footer>
-                <span>
-                  {t.orderTotal}: {formatPrice(order.total_mmk)}
+              <div className="order-card-body">
+                <p className="order-card-count">{order.items.length} {t.items}</p>
+                {order.items[0] && (
+                  <div className="order-card-product">
+                    {order.items[0].thumbnail && <OrderItemThumbnail sources={[order.items[0].thumbnail]} />}
+                    <p>{order.items[0].title}</p>
+                  </div>
+                )}
+              </div>
+              <footer className="order-card-footer">
+                <span className="order-card-total">
+                  <small>{t.orderTotal}</small>
+                  <strong title={Number(order.total_mmk) > 0 ? undefined : t.priceUnavailable}>
+                    {orderTotalLabel(order.total_mmk, formatPrice)}
+                  </strong>
                 </span>
                 <a href={`/orders/${order.id}`} onClick={go(`/orders/${order.id}`)}>
                   {t.orderDetails} <ArrowRight size={14} aria-hidden="true" />
@@ -330,29 +344,37 @@ function OrderStageChip({
 
 function ServerOrderCard({ order }: { order: MaxxOrderSummary }) {
   const { t, language, formatPrice } = useLanguage()
-  const preview = order.items_preview
-    .slice(0, 2)
-    .map((item) => item.title)
-    .join(' · ')
+  const preview = order.items_preview[0]
+  const total = order.total_amount > 0 ? order.total_amount : order.total_mmk
 
   return (
     <article className="order-card">
-      <header>
-        <strong>{order.display_id}</strong>
-        <span>{formatDate(order.created_at, language)}</span>
+      <header className="order-card-top">
+        <div className="order-card-identity">
+          <strong>{order.display_id}</strong>
+          <span>{formatDate(order.created_at, language)}</span>
+        </div>
+        <OrderStageChip
+          orderStatus={order.order_status}
+          paymentStatus={order.payment_status}
+          deliveryStatus={order.delivery_status}
+        />
       </header>
-      <p>
-        {fillTemplate(t.ordersItemCount, { count: order.item_count })}
-      </p>
-      <OrderStageChip
-        orderStatus={order.order_status}
-        paymentStatus={order.payment_status}
-        deliveryStatus={order.delivery_status}
-      />
-      {preview && <p className="order-card-preview">{preview}</p>}
-      <footer>
-        <span>
-          {t.orderTotal}: {formatPrice(order.total_amount ?? order.total_mmk)}
+      <div className="order-card-body">
+        <p className="order-card-count">{fillTemplate(t.ordersItemCount, { count: order.item_count })}</p>
+        {preview && (
+          <div className="order-card-product">
+            {preview.thumbnail && <OrderItemThumbnail sources={[preview.thumbnail]} />}
+            <p>{preview.title}</p>
+          </div>
+        )}
+      </div>
+      <footer className="order-card-footer">
+        <span className="order-card-total">
+          <small>{t.orderTotal}</small>
+          <strong title={Number(total) > 0 ? undefined : t.priceUnavailable}>
+            {orderTotalLabel(total, formatPrice)}
+          </strong>
         </span>
         <a
           href={`/orders/${order.id}`}

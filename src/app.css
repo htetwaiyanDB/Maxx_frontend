@@ -3928,9 +3928,19 @@ html[lang='my'] .hero-promo-cta {
 }
 
 /* Order history reads as a focused account page on wide screens. */
+@media (min-width: 701px) {
+  body:has(.orders-page) .utility-bar { height: 34px; }
+  body:has(.orders-page) .site-header { height: 72px; }
+}
 .orders-page {
   width: min(100%, 1160px);
   margin: 0 auto;
+}
+html[lang='my'] .orders-page,
+html[lang='my'] .orders-page :is(button, input, a, summary) {
+  font-family: 'Noto Sans Myanmar', 'Myanmar Text', 'Padauk', sans-serif;
+  font-style: normal;
+  letter-spacing: normal;
 }
 .orders-layout.has-account {
   display: grid;
@@ -3944,18 +3954,19 @@ html[lang='my'] .hero-promo-cta {
 .orders-main { grid-area: main; min-width: 0; }
 .orders-sidebar { grid-area: sidebar; min-width: 0; padding-top: 22px; }
 .orders-page .catalog-heading {
-  padding: 22px 0 18px;
+  padding: 12px 0 0;
   margin-bottom: 0;
 }
 .orders-page .catalog-heading h1 {
-  margin: 4px 0 8px;
-  font-size: clamp(28px, 2.6vw, 36px);
+  margin: 2px 0 5px;
+  font-size: clamp(27px, 2.5vw, 34px);
+  line-height: 1.45;
 }
 .orders-page .catalog-intro {
-  max-width: 74ch;
+  max-width: 68ch;
   color: #526071;
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: 13px;
+  line-height: 1.7;
 }
 .orders-page .profile-card {
   padding: 20px 22px;
@@ -4026,12 +4037,24 @@ html[lang='my'] .hero-promo-cta {
   border-color: #cbd2dc;
   background: #f8f9fb;
 }
+.account-signout:hover {
+  border-color: #f1b8bd;
+  background: #fff7f7;
+  color: #b4232c;
+}
 .account-signout:disabled { opacity: .55; cursor: wait; }
 .account-motorcycle {
+  width: fit-content;
+  max-width: 100%;
   margin: 14px 0 0;
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #f7f8fa;
   color: #526071;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 .account-motorcycle strong { color: var(--ink); }
 .account-edit {
@@ -4081,17 +4104,31 @@ html[lang='my'] .hero-promo-cta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  padding: 6px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
   background: #fff;
   color: var(--ink);
   font-size: 13px;
+  line-height: 1.65;
   text-decoration: none;
 }
 .orders-page .orders-heading-actions .support-phone:hover,
 .orders-page .orders-heading-actions .continue-shopping:hover { border-color: #cbd2dc; }
-.orders-page .order-filters button { min-height: 44px; font-size: 13px; }
+.orders-page .orders-heading-actions {
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.orders-page .order-filters button {
+  min-height: 44px;
+  padding: 6px 13px;
+  border-color: #e5e7eb;
+  font-size: 13px;
+  line-height: 1.65;
+}
 .orders-page .orders-signin {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 430px);
   align-items: start;
@@ -4127,36 +4164,112 @@ html[lang='my'] .hero-promo-cta {
 }
 .orders-page .order-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 14px;
+  align-items: stretch;
+  gap: 16px;
 }
 .orders-page .order-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  height: 100%;
   padding: 18px 20px;
-  gap: 10px;
+  gap: 14px;
+  border-color: #e5e7eb;
   border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .025);
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 .orders-page .order-card:hover {
   border-color: #d6dce5;
   box-shadow: 0 10px 28px rgba(15, 23, 42, .05);
 }
-.orders-page .order-card header strong {
+.orders-page .order-card-top {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.orders-page .order-card-identity {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.orders-page .order-card-identity strong {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-.orders-page .order-card header span,
-.orders-page .order-card p {
-  font-size: 13px;
+.orders-page .order-card-identity span {
+  color: #697586;
+  font-size: 12px;
   line-height: 1.6;
 }
-.orders-page .order-card footer {
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+.orders-page .order-card-body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 60px;
+}
+.orders-page .order-card-count,
+.orders-page .order-card-product p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.orders-page .order-card-count { color: #526071; }
+.orders-page .order-card-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.orders-page .order-card-product p {
+  min-width: 0;
+  color: #1f2937;
+  overflow-wrap: anywhere;
+}
+.orders-page .order-card-product .order-item-thumbnail {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 9px;
+}
+.orders-page .order-card-footer {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+.orders-page .order-card-total {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.orders-page .order-card-total small {
+  color: #697586;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.orders-page .order-card-total strong {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
 }
 .orders-page .order-card footer a {
   min-height: 44px;
+  padding: 6px 0 6px 8px;
   font-size: 13px;
+  line-height: 1.6;
+  text-align: right;
+}
+.orders-page .order-card .order-stage {
+  flex: none;
+  max-width: 48%;
+  padding: 5px 10px;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: normal;
+  text-align: center;
 }
 .orders-page .order-card-preview {
   white-space: normal;
@@ -4178,8 +4291,8 @@ html[lang='my'] .utility-inner nav {
 html[lang='my'] .catalog-heading > .eyebrow {
   font-size: 12px;
 }
-html[lang='my'] .orders-page .order-card header span,
-html[lang='my'] .orders-page .order-card p {
+html[lang='my'] .orders-page .order-card-identity span,
+html[lang='my'] .orders-page .order-card-count {
   color: #526071;
 }
 @media (max-width: 1080px) {
