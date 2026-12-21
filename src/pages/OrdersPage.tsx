@@ -167,6 +167,7 @@ function OrdersList() {
 
   return (
     <div className="orders-page">
+      <div className={`orders-layout${auth.isAuthenticated ? ' has-account' : ''}`}>
       <div className="catalog-heading">
         <span className="eyebrow">{t.orders}</span>
         <h1>{t.ordersTitle}</h1>
@@ -188,7 +189,8 @@ function OrdersList() {
         </div>
       </div>
 
-      {auth.isAuthenticated ? <ProfileCard /> : <SignInPanel />}
+        <div className="orders-main">
+      {!auth.isAuthenticated && <SignInPanel />}
 
       {auth.isAuthenticated && (
         <div className="order-filters" role="group" aria-label={t.ordersFilterLabel}>
@@ -289,6 +291,9 @@ function OrdersList() {
           )}
         </div>
       )}
+        </div>
+        {auth.isAuthenticated && <aside className="orders-sidebar" aria-label={t.profileTitle}><ProfileCard /></aside>}
+      </div>
     </div>
   )
 }
@@ -468,9 +473,6 @@ function ProfileCard() {
           <h2>{auth.customer?.first_name || t.verifiedPhoneLabel}</h2>
           <p>{auth.verifiedPhone}</p>
         </div>
-        <button className="account-signout" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
-          <LogOut size={16} aria-hidden="true" /> {t.signOutLabel}
-        </button>
       </div>
       {saved?.name && <p className="account-motorcycle">{t.savedMotorcycleLabel}: <strong>{saved.name}</strong></p>}
       <details className="account-edit">
@@ -490,6 +492,9 @@ function ProfileCard() {
         </form>
       </details>
       {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
+      <button className="account-signout" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
+        <LogOut size={16} aria-hidden="true" /> {t.signOutLabel}
+      </button>
     </section>
   )
 }

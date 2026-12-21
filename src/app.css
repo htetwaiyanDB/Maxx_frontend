@@ -3929,12 +3929,23 @@ html[lang='my'] .hero-promo-cta {
 
 /* Order history reads as a focused account page on wide screens. */
 .orders-page {
-  width: min(100%, 1040px);
+  width: min(100%, 1160px);
   margin: 0 auto;
 }
+.orders-layout.has-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas: "heading sidebar" "main sidebar";
+  align-items: start;
+  column-gap: 28px;
+  row-gap: 18px;
+}
+.orders-layout .catalog-heading { grid-area: heading; }
+.orders-main { grid-area: main; min-width: 0; }
+.orders-sidebar { grid-area: sidebar; min-width: 0; padding-top: 22px; }
 .orders-page .catalog-heading {
   padding: 22px 0 18px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 .orders-page .catalog-heading h1 {
   margin: 4px 0 8px;
@@ -3948,10 +3959,10 @@ html[lang='my'] .hero-promo-cta {
 }
 .orders-page .profile-card {
   padding: 20px 22px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 .orders-page .account-card {
-  max-width: 700px;
+  max-width: 100%;
   gap: 0;
   border-radius: 16px;
   box-shadow: 0 8px 28px rgba(15, 23, 42, .04);
@@ -4017,7 +4028,7 @@ html[lang='my'] .hero-promo-cta {
 }
 .account-signout:disabled { opacity: .55; cursor: wait; }
 .account-motorcycle {
-  margin: 14px 0 0 66px;
+  margin: 14px 0 0;
   color: #526071;
   font-size: 12px;
   line-height: 1.6;
@@ -4058,6 +4069,12 @@ html[lang='my'] .hero-promo-cta {
 }
 .orders-page .account-edit-row .continue-shopping { min-height: 44px; }
 .account-card .checkout-error { margin: 12px 0 0; }
+.orders-sidebar .account-signout {
+  width: 100%;
+  margin-top: 12px;
+}
+.orders-sidebar .account-avatar { width: 44px; height: 44px; }
+.orders-sidebar .account-identity h2 { font-size: 16px; }
 .orders-page .orders-heading-actions .support-phone,
 .orders-page .orders-heading-actions .continue-shopping {
   min-height: 44px;
@@ -4164,6 +4181,17 @@ html[lang='my'] .catalog-heading > .eyebrow {
 html[lang='my'] .orders-page .order-card header span,
 html[lang='my'] .orders-page .order-card p {
   color: #526071;
+}
+@media (max-width: 1080px) {
+  .orders-layout.has-account {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "sidebar" "main";
+    row-gap: 16px;
+  }
+  .orders-sidebar {
+    width: min(100%, 580px);
+    padding-top: 0;
+  }
 }
 @media (max-width: 760px) {
   .orders-page .order-list {
