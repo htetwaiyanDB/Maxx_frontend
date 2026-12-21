@@ -483,6 +483,7 @@ function ProfileCard() {
   const { t } = useLanguage()
   const auth = useAuth()
   const [name, setName] = useState('')
+  const [editingName, setEditingName] = useState(false)
   useEffect(() => { setName(auth.customer?.first_name ?? '') }, [auth.customer?.first_name])
   const saved = useMemo(() => readJson<{ id: string; name: string } | null>(STORAGE_KEYS.motorcycle, null), [])
 
@@ -497,11 +498,20 @@ function ProfileCard() {
         </div>
       </div>
       {saved?.name && <p className="account-motorcycle">{t.savedMotorcycleLabel}: <strong>{saved.name}</strong></p>}
-      <details className="account-edit">
-        <summary><Pencil size={15} aria-hidden="true" /> {t.profileEditName}</summary>
-        <form className="checkout-field" onSubmit={(event) => {
+      <div className="account-actions">
+        <button className="account-edit-trigger" type="button" aria-expanded={editingName}
+          aria-controls={editingName ? 'account-edit-form' : undefined}
+          onClick={() => setEditingName((value) => !value)}>
+          <Pencil size={15} aria-hidden="true" /> {t.profileEditName}
+        </button>
+        <button className="account-signout" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
+          <LogOut size={16} aria-hidden="true" /> {t.signOutLabel}
+        </button>
+      </div>
+      {editingName && (
+        <form id="account-edit-form" className="account-edit-form checkout-field" onSubmit={async (event) => {
           event.preventDefault()
-          void auth.updateProfile(name)
+          if (await auth.updateProfile(name)) setEditingName(false)
         }}>
           <label htmlFor="profile-name">{t.nameLabel}</label>
           <div className="account-edit-row">
@@ -512,11 +522,8 @@ function ProfileCard() {
             </button>
           </div>
         </form>
-      </details>
+      )}
       {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
-      <button className="account-signout" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
-        <LogOut size={16} aria-hidden="true" /> {t.signOutLabel}
-      </button>
     </section>
   )
 }
