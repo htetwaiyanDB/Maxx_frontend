@@ -14,12 +14,13 @@ import {
   deleteCartLineItem,
   getAuthToken,
   getCart,
+  getStoreProductsByIds,
   quoteMaxxVoucher,
   updateCartLineItem,
   type MaxxCart,
   type MaxxVoucherQuote,
 } from '../lib/maxx-api'
-import { fetchCatalog, getRegion } from '../lib/catalog'
+import { getRegion, mapStoreProduct } from '../lib/catalog'
 import { describeError } from '../lib/errors'
 import { STORAGE_KEYS, readText, removeKey, writeText } from '../lib/storage'
 import type { CartLineView } from '../types/maxx'
@@ -62,6 +63,8 @@ const CartContext = createContext<CartContextValue | null>(null)
 
 type LineFacts = { sku: string | null; inventory: number | null; handle: string | null; titleMy: string | null }
 
+const isMissingCart = (error: unknown) => (error as { status?: number } | null)?.status === 404
+
 const token = () => getAuthToken() ?? undefined
 
 /** Guest cart backed by Medusa; only the cart id is persisted (never a token). */
@@ -100,10 +103,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     removeKey(STORAGE_KEYS.cartId)
   }, [])
 
-  /** Loads SKU/stock for the cart lines from the shared catalog cache. */
-  const loadLineFacts = useCallback(async () => {
+  /** Enrich only products that are actually in the cart. */
+  const loadLineFacts = useCallback(async (currentCart: MaxxCart) => {
     try {
-      const { products } = await fetchCatalog()
+      const ids = [...new Set((currentCart.items ?? []).map((item) => item.product_id).filter((id): id is string => Boolean(id)))]
+      if (!ids.length) return
+      const products = (await getStoreProductsByIds(ids)).map(mapStoreProduct)
       const next: Record<string, LineFacts> = {}
       for (const product of products) {
         for (const variant of product.variants) {
@@ -125,7 +130,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let cancelled = false
 
     const load = async () => {
-      void loadLineFacts()
       if (!cartIdRef.current) {
         setIsLoading(false)
         return
@@ -134,10 +138,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const fresh = await getCart(cartIdRef.current, token())
         if (cancelled) return
         if (fresh.completed_at) forgetCart()
-        else setCart(fresh)
-      } catch {
-        // A missing/expired cart is dropped so the next add creates a new one.
-        if (!cancelled) forgetCart()
+        else { setCart(fresh); void loadLineFacts(fresh) }
+        setError('')
+      } catch (caught) {
+        if (!cancelled) {
+          if (isMissingCart(caught)) forgetCart()
+          else setError(describeError(caught, language, t.genericError))
+        }
       } finally {
         if (!cancelled) setIsLoading(false)
       }
@@ -147,15 +154,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [forgetCart, loadLineFacts])
+  }, [forgetCart, language, loadLineFacts, t.genericError])
 
   const ensureCart = useCallback(async (): Promise<string> => {
     if (cartIdRef.current) {
       try {
         const existing = await getCart(cartIdRef.current, token())
         if (!existing.completed_at) return cartIdRef.current
-      } catch {
-        forgetCart()
+      } catch (caught) {
+        if (isMissingCart(caught)) forgetCart()
+        else throw caught
       }
     }
     const region = await getRegion()
@@ -243,12 +251,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const id = cartIdRef.current
     if (!id) return
     try {
-      setCart(await getCart(id, token()))
+      setIsLoading(true)
+      setError('')
+      const fresh = await getCart(id, token())
+      if (fresh.completed_at) forgetCart()
+      else { setCart(fresh); void loadLineFacts(fresh) }
+      setError('')
       setVoucherRevision((revision) => revision + 1)
-    } catch {
-      forgetCart()
+    } catch (caught) {
+      if (isMissingCart(caught)) forgetCart()
+      else setError(describeError(caught, language, t.genericError))
+    } finally {
+      setIsLoading(false)
     }
-  }, [forgetCart])
+  }, [forgetCart, language, loadLineFacts, t.genericError])
 
   const lines = useMemo<CartLineView[]>(() => {
     return (cart?.items ?? []).map((item) => {

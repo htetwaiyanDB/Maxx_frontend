@@ -100,6 +100,10 @@ export function CartDrawer() {
             {cart.error && <p className="cart-stock-warning cart-error" role="alert">{cart.error}</p>}
             {cart.isLoading ? (
               <InlineLoader label={t.loading} />
+            ) : cart.error && !cart.cart ? (
+              <div className="cart-retry">
+                <button className="state-action" type="button" onClick={() => void cart.refresh()}>{t.retry}</button>
+              </div>
             ) : cart.lines.length === 0 ? (
               <EmptyState
                 icon={<ShoppingCart size={24} aria-hidden="true" />}

@@ -8,7 +8,7 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import { useWishlist } from '../../contexts/WishlistContext'
 
-type ProductCardProps = { product: ProductView; index?: number }
+type ProductCardProps = { product: ProductView; index?: number; stagger?: boolean }
 
 /**
  * One card, one action.
@@ -18,7 +18,7 @@ type ProductCardProps = { product: ProductView; index?: number }
  * only button that is not an icon is "add to cart". The photo carousel that
  * used to live on the card is gone — the product page owns gallery duty.
  */
-export function ProductCard({ product, index = 0 }: ProductCardProps) {
+export function ProductCard({ product, index = 0, stagger = false }: ProductCardProps) {
   const { t, language, formatPrice } = useLanguage()
   const { addItem, isBusy } = useCart()
   const wishlist = useWishlist()
@@ -49,14 +49,14 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
   }
 
   return (
-    <article className="product-card" style={{ animationDelay: `${index * 45}ms` }}>
+    <article className="product-card" style={stagger ? { animationDelay: `${index * 70}ms` } : undefined}>
       <div className="product-media">
         <a href={href} onClick={open} className="product-image-link" aria-label={displayTitle}>
           {image && !imageBroken ? (
             <img
               src={image}
               alt={displayTitle}
-              loading="lazy"
+              loading={stagger && index < 4 ? 'eager' : 'lazy'}
               decoding="async"
               onError={() => setImageBroken(true)}
             />
@@ -121,11 +121,11 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
   )
 }
 
-export function ProductGrid({ products }: { products: ProductView[] }) {
+export function ProductGrid({ products, stagger = false }: { products: ProductView[]; stagger?: boolean }) {
   return (
-    <div className="product-grid">
+    <div className={`product-grid${stagger ? ' catalog-cascade' : ''}`}>
       {products.map((product, index) => (
-        <ProductCard product={product} index={index} key={product.id} />
+        <ProductCard product={product} index={index} stagger={stagger} key={product.id} />
       ))}
     </div>
   )

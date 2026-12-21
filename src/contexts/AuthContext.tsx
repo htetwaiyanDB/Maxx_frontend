@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   clearAuthToken,
   getAuthToken,
@@ -12,36 +12,9 @@ import {
 import { describeError } from '../lib/errors'
 import { useLanguage } from './LanguageContext'
 import { useCart } from './CartContext'
-
-export type MaxxCustomer = {
-  id: string
-  email: string | null
-  phone: string | null
-  first_name: string | null
-}
+import { AuthContext, type AuthContextValue, type MaxxCustomer } from './auth-context-value'
 
 type Challenge = { id: string; phone: string; expiresAt: number; resendAt: number }
-
-type AuthContextValue = {
-  token: string | null
-  customer: MaxxCustomer | null
-  isAuthenticated: boolean
-  verifiedPhone: string
-  challengeActive: boolean
-  challengePhone: string
-  resendIn: number
-  expiresIn: number
-  isBusy: boolean
-  error: string
-  sendCode: (phone: string) => Promise<boolean>
-  verifyCode: (code: string) => Promise<{ ok: boolean; cartTransferred: boolean }>
-  changePhone: () => void
-  updateProfile: (firstName: string) => Promise<boolean>
-  signOut: () => void
-  clearError: () => void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 /**
  * Phone-OTP session.

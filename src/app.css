@@ -6,7 +6,71 @@
   --maxx-savings: #1c7a52;
 }
 
+/* Brand reveal on the first home-page load. */
+.site-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .88);
+  -webkit-backdrop-filter: blur(20px) saturate(1.1);
+  backdrop-filter: blur(20px) saturate(1.1);
+  animation: site-intro-exit 1.45s ease-in forwards;
+}
+
+.site-intro-logo {
+  display: block;
+  width: min(76vw, 520px);
+  height: auto;
+  object-fit: contain;
+  animation: site-intro-logo-pop 1.45s both;
+  will-change: transform, opacity;
+}
+
+@keyframes site-intro-logo-pop {
+  0% { opacity: 0; transform: scale(.68); }
+  25% { opacity: 1; transform: scale(1.1); }
+  40%, 62% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+
+@keyframes site-intro-exit {
+  0%, 72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-intro,
+  .site-intro-logo {
+    animation-duration: .01ms;
+  }
+}
+
 /* ---------- shared states ---------- */
+.route-loading {
+  min-height: 40vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 32px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.route-loading p { margin: 0; }
+.route-loading button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+}
+.cart-retry { padding: 12px 22px; }
 .state-inline {
   display: flex;
   align-items: center;
@@ -57,9 +121,8 @@
 }
 .skeleton {
   border-radius: 6px;
-  background: linear-gradient(90deg, #eef0f3 25%, #f7f8fa 37%, #eef0f3 63%);
-  background-size: 400% 100%;
-  animation: maxx-shimmer 1.3s ease-in-out infinite;
+  background: #eef0f3;
+  animation: none;
 }
 .skeleton-card {
   padding: 0 0 14px;
@@ -82,15 +145,6 @@
 .skeleton-line.short {
   width: 55%;
 }
-@keyframes maxx-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: 0 0;
-  }
-}
-
 /* ---------- product card additions ---------- */
 .product-image-link {
   display: block;
@@ -3203,7 +3257,20 @@ html[lang='my'] .stage-label {
   border-radius: 14px;
   background: #fff;
   overflow: hidden;
+  animation: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.catalog-cascade .product-card {
+  animation: catalog-card-arrive .52s cubic-bezier(.2, .75, .25, 1) both;
+}
+@keyframes catalog-card-arrive {
+  from { opacity: 0; transform: translateY(18px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-cascade .product-card {
+    animation: none;
+  }
 }
 .product-card:hover {
   border-color: #e2e6ec;
@@ -3652,15 +3719,7 @@ html[lang='my'] .order-card header span {
   object-fit: cover;
   /* keeps the bike in frame once the column narrows to ~2/3 width */
   object-position: 62% 50%;
-  animation: banner-photo-in 0.5s ease-out;
-}
-@keyframes banner-photo-in {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
+  animation: none;
 }
 .banner-overlay {
   z-index: 1;

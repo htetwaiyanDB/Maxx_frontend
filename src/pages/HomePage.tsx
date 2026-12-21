@@ -34,7 +34,7 @@ const HERO_IMAGES = ['photo-1558981806-ec527fa84c39', 'photo-1558981403-c5f9899a
  */
 const PROMO_IMAGES = [HERO_IMAGES[1], HERO_IMAGES[2]]
 const heroPhoto = (id: string, width: number) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=72`
 const FALLBACK_BRANDS = ['HJC', 'OXFORD', 'GIVI', 'MOTUL', 'PUIG', 'KAPPA', 'MAX-X']
 const CATEGORY_ICONS = [Shield, Shirt, Briefcase, Lightbulb, Smartphone, Lock, Sparkles, Wrench]
 const BENEFIT_ICONS = [Truck, Zap, PackageCheck, Check]
@@ -143,11 +143,11 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
           <div className="banner-dots">
             {slides.map((item, index) => (
               <button
-                key={item.eyebrow}
+                key={`${index}-${item.image_url}`}
                 className={index === activeSlide ? 'active' : ''}
                 type="button"
                 onClick={() => setActiveSlide(index)}
-                aria-label={item.eyebrow}
+                aria-label={item.eyebrow || `${t.carouselLabel} ${index + 1}`}
                 aria-pressed={index === activeSlide}
               />
             ))}

@@ -138,7 +138,7 @@ const messagesEn: Record<string, string> = {
 
 const messages: Record<Language, Record<string, string>> = { my: messagesMy, en: messagesEn }
 
-export type CodedError = { code?: string; message?: string }
+export type CodedError = { code?: string; message?: string; status?: number }
 
 export function errorCode(error: unknown): string {
   const candidate = error as CodedError | null
@@ -150,6 +150,7 @@ export function describeError(error: unknown, language: Language, fallback: stri
   const candidate = error as CodedError | null
   const mapped = messages[language][candidate?.code ?? ''] ?? messages[language][candidate?.message ?? '']
   if (mapped) return mapped
+  if (candidate?.status && candidate.status >= 500) return messages[language].NETWORK
   if (error instanceof TypeError) return messages[language].NETWORK
   const message = candidate?.message
   if (message && !/^[A-Z0-9_]+$/.test(message)) return message
