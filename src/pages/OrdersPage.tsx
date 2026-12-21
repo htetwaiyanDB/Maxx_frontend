@@ -489,7 +489,7 @@ function ProfileCard() {
             </button>
           </form>
           {auth.error && <p className="checkout-error" role="alert">{auth.error}</p>}
-          <button className="continue-shopping" type="button" onClick={auth.signOut}>
+          <button className="continue-shopping" type="button" onClick={auth.signOut} disabled={auth.isBusy}>
             {t.signOutLabel}
           </button>
         </>

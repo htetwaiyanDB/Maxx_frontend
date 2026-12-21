@@ -36,6 +36,10 @@ if (import.meta.env.PROD && backendConfigProblem) {
 }
 
 const AUTH_TOKEN_STORAGE_KEY = 'maxx.customer.token'
+// A non-secret marker used by existing authenticated UI flows. The actual
+// session is an HttpOnly cookie issued by Medusa and never exposed to JS.
+export const CUSTOMER_SESSION = 'cookie-session'
+let sessionActive = false
 const MYANMAR_DIGITS = '၀၁၂၃၄၅၆၇၈၉'
 
 function storeHeaders(extra: Record<string, string> = {}): Record<string, string> {
@@ -56,7 +60,8 @@ async function readError(response: Response): Promise<Error> {
 
 async function storeGet<T>(path: string, token?: string): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
-    headers: storeHeaders(token ? { authorization: `Bearer ${token}` } : {}),
+    credentials: 'include',
+    headers: storeHeaders(token && token !== CUSTOMER_SESSION ? { authorization: `Bearer ${token}` } : {}),
   })
   if (!response.ok) throw await readError(response)
   return response.json() as Promise<T>
@@ -217,9 +222,10 @@ async function storePost<T>(
 ): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
+    credentials: 'include',
     headers: storeHeaders({
       'Content-Type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(token && token !== CUSTOMER_SESSION ? { authorization: `Bearer ${token}` } : {}),
       ...extraHeaders,
     }),
     body: JSON.stringify(body),
@@ -231,7 +237,8 @@ async function storePost<T>(
 async function storeDelete<T>(path: string, token?: string): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     method: 'DELETE',
-    headers: storeHeaders(token ? { authorization: `Bearer ${token}` } : {}),
+    credentials: 'include',
+    headers: storeHeaders(token && token !== CUSTOMER_SESSION ? { authorization: `Bearer ${token}` } : {}),
   })
   if (!response.ok) throw await readError(response)
   return response.json() as Promise<T>
@@ -256,28 +263,41 @@ export function normalizeMyanmarPhone(phone: string): string {
   return compact
 }
 
-export function saveAuthToken(token: string): void {
-  try {
-    window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token)
-  } catch {
-    // Private browsing can block storage; the token still works for this tab.
-  }
-}
-
-export function getAuthToken(): string | null {
-  try {
-    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function clearAuthToken(): void {
+export function clearLegacyAuthToken(): void {
   try {
     window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY)
   } catch {
     // Nothing to clean up when storage is blocked.
   }
+}
+
+export function getAuthToken(): string | null {
+  return sessionActive ? CUSTOMER_SESSION : null
+}
+
+export function markCustomerSession(active: boolean): void {
+  sessionActive = active
+}
+
+export async function createCustomerSession(jwt: string): Promise<void> {
+  const response = await fetch(`${baseUrl}/auth/session`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { authorization: `Bearer ${jwt}` },
+  })
+  if (!response.ok) throw await readError(response)
+  sessionActive = true
+  clearLegacyAuthToken()
+}
+
+export async function endCustomerSession(): Promise<void> {
+  const response = await fetch(`${baseUrl}/auth/session`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  if (!response.ok) throw await readError(response)
+  sessionActive = false
+  clearLegacyAuthToken()
 }
 
 export type MaxxOtpPurpose = 'login' | 'guest_order' | 'account_recovery'
@@ -327,7 +347,7 @@ export const verifyPhoneOtpCode = (input: {
     cart_id: input.cartId,
   })
 
-export const getCurrentCustomer = (token: string) =>
+export const getCurrentCustomer = (token?: string) =>
   storeGet<{ customer: { id: string; email: string | null; phone: string | null; first_name: string | null } }>(
     '/store/customers/me',
     token,

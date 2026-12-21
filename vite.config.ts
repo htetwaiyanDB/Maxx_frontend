@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/store': { target: backend, changeOrigin: true },
+        '/auth': { target: backend, changeOrigin: true },
       },
     },
   }

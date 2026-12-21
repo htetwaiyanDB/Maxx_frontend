@@ -38,6 +38,7 @@ const heroPhoto = (id: string, width: number) =>
 const FALLBACK_BRANDS = ['HJC', 'OXFORD', 'GIVI', 'MOTUL', 'PUIG', 'KAPPA', 'MAX-X']
 const CATEGORY_ICONS = [Shield, Shirt, Briefcase, Lightbulb, Smartphone, Lock, Sparkles, Wrench]
 const BENEFIT_ICONS = [Truck, Zap, PackageCheck, Check]
+const usePublishedBanners = import.meta.env.VITE_PUBLISHED_HOME_BANNERS === 'true'
 
 type HomePageProps = {
   categories: CategoryView[]
@@ -54,6 +55,7 @@ export function HomePage({ categories, products, loading, error, onRetry, onSele
   const [activeSlide, setActiveSlide] = useState(0)
   const [publishedSlides, setPublishedSlides] = useState<HomeSlide[] | null>(null)
   useEffect(() => {
+    if (!usePublishedBanners) return
     let active = true
     void getPublishedSiteContent<{ slides: HomeSlide[] }>('home-banners').then((result) => {
       if (active) { setPublishedSlides(result?.content_my?.slides && language === 'my' ? result.content_my.slides : result?.content_en?.slides ?? null); setActiveSlide(0) }

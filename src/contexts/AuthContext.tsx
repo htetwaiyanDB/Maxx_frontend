@@ -1,17 +1,20 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  clearAuthToken,
-  getAuthToken,
+  clearLegacyAuthToken,
+  createCustomerSession,
+  CUSTOMER_SESSION,
+  endCustomerSession,
   getCurrentCustomer,
+  markCustomerSession,
   normalizeMyanmarPhone,
   requestPhoneOtpCode,
-  saveAuthToken,
   verifyPhoneOtpCode,
   updateCurrentCustomer,
 } from '../lib/maxx-api'
 import { describeError } from '../lib/errors'
 import { useLanguage } from './LanguageContext'
 import { useCart } from './CartContext'
+import { useOrders } from './OrdersContext'
 import { AuthContext, type AuthContextValue, type MaxxCustomer } from './auth-context-value'
 
 type Challenge = { id: string; phone: string; expiresAt: number; resendAt: number }
@@ -26,7 +29,8 @@ type Challenge = { id: string; phone: string; expiresAt: number; resendAt: numbe
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { language, t } = useLanguage()
   const { cartId, refresh: refreshCart } = useCart()
-  const [token, setToken] = useState<string | null>(() => getAuthToken())
+  const { clearOrders } = useOrders()
+  const [token, setToken] = useState<string | null>(null)
   const [customer, setCustomer] = useState<MaxxCustomer | null>(null)
   const [verifiedPhone, setVerifiedPhone] = useState('')
   const [challenge, setChallenge] = useState<Challenge | null>(null)
@@ -34,6 +38,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [expiresIn, setExpiresIn] = useState(0)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    clearLegacyAuthToken()
+    let cancelled = false
+    getCurrentCustomer()
+      .then(({ customer: current }) => {
+        if (cancelled) return
+        markCustomerSession(true)
+        setCustomer(current)
+        setVerifiedPhone(current.phone ?? '')
+        setToken(CUSTOMER_SESSION)
+      })
+      .catch(() => { /* A guest or an offline visitor can still use the storefront. */ })
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     if (!token) {
@@ -47,10 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCustomer(current)
         if (current.phone) setVerifiedPhone((value) => value || current.phone || '')
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (cancelled) return
-        clearAuthToken()
-        setToken(null)
+        if ([401, 403].includes((cause as { status?: number }).status ?? 0)) {
+          markCustomerSession(false)
+          setToken(null)
+          setCustomer(null)
+        }
       })
     return () => {
       cancelled = true
@@ -119,11 +141,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ...(cartId ? { cartId } : {}),
         })
         if (!result.token) throw new Error('AUTH_TOKEN_MISSING')
-        saveAuthToken(result.token)
-        setToken(result.token)
+        await createCustomerSession(result.token)
+        setToken(CUSTOMER_SESSION)
         setVerifiedPhone(result.challenge.phone_number)
         setChallenge(null)
-        if (cartId) await refreshCart()
+        // A cart refresh can fail on an unstable connection after the server
+        // has already established the session. Keep login successful.
+        if (cartId) void refreshCart().catch(() => {})
         return { ok: true, cartTransferred: Boolean(result.cart_transferred) }
       } catch (caught) {
         setError(describeError(caught, language, t.genericError))
@@ -157,14 +181,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token, language, t.genericError])
 
-  const signOut = useCallback(() => {
-    clearAuthToken()
-    setToken(null)
-    setCustomer(null)
-    setVerifiedPhone('')
-    setChallenge(null)
+  const signOut = useCallback(async () => {
+    setIsBusy(true)
     setError('')
-  }, [])
+    try {
+      await endCustomerSession()
+      setToken(null)
+      setCustomer(null)
+      setVerifiedPhone('')
+      setChallenge(null)
+      clearOrders()
+    } catch (cause) {
+      setError(describeError(cause, language, t.genericError))
+    } finally {
+      setIsBusy(false)
+    }
+  }, [clearOrders, language, t.genericError])
 
   const value = useMemo<AuthContextValue>(
     () => ({

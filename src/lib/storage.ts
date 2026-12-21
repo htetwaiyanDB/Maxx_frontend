@@ -1,10 +1,8 @@
 /**
  * Storage helpers.
  *
- * Only non-sensitive values are allowed here: the Medusa cart id, the language,
- * wishlist product ids, checkout profile defaults, the voucher code and order
- * snapshots with the phone number stripped. The customer token keeps using the
- * existing `saveAuthToken` helpers in `maxx-api.ts`.
+ * Only non-sensitive values are allowed here. Authentication uses a server
+ * cookie; order snapshots and checkout contact details stay in memory.
  */
 
 export const STORAGE_KEYS = {

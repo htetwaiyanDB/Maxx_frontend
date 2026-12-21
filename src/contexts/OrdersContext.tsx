@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { MaxxPublicOrder } from '../types/maxx'
-import { STORAGE_KEYS, readJson, writeJson } from '../lib/storage'
+import { STORAGE_KEYS, removeKey } from '../lib/storage'
 
 /**
- * Order snapshot kept on the device.
+ * Order snapshot kept in memory for the current page session.
  *
  * Checkout snapshots are retained for a guest or a temporary API failure.
  * Signed-in order reads use the server endpoints in OrdersPage. The phone
- * number is stripped before a snapshot is stored on the device.
+ * number is stripped. Full order data is never persisted on the device.
  */
 export type StoredOrder = Omit<MaxxPublicOrder, 'phone_number'>
 
@@ -18,6 +18,7 @@ type OrdersContextValue = {
   saveOrder: (order: MaxxPublicOrder) => void
   replaceOrder: (order: StoredOrder) => void
   removeOrder: (orderId: string) => void
+  clearOrders: () => void
   findOrder: (orderId: string) => StoredOrder | undefined
 }
 
@@ -30,14 +31,15 @@ function stripPhone(order: MaxxPublicOrder): StoredOrder {
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<StoredOrder[]>(() => {
-    const stored = readJson<StoredOrder[]>(STORAGE_KEYS.orders, [])
-    return Array.isArray(stored) ? stored.filter((order) => Boolean(order?.id)) : []
+    // Remove snapshots written by older releases, including delivery details.
+    removeKey(STORAGE_KEYS.orders)
+    removeKey(STORAGE_KEYS.checkoutProfile)
+    return []
   })
 
   const persist = useCallback((next: StoredOrder[]) => {
     const capped = next.slice(0, MAX_STORED)
     setOrders(capped)
-    writeJson(STORAGE_KEYS.orders, capped)
   }, [])
 
   const value = useMemo<OrdersContextValue>(
@@ -46,6 +48,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       saveOrder: (order) => persist([stripPhone(order), ...orders.filter((item) => item.id !== order.id)]),
       replaceOrder: (order) => persist(orders.map((item) => (item.id === order.id ? order : item))),
       removeOrder: (orderId) => persist(orders.filter((item) => item.id !== orderId)),
+      clearOrders: () => persist([]),
       findOrder: (orderId) => orders.find((order) => order.id === orderId || order.display_id === orderId),
     }),
     [orders, persist],

@@ -4,7 +4,7 @@ import { createMaxxOrder, getTransportGates, type MaxxTransportGate } from '../.
 import { errorCode, describeError } from '../../lib/errors'
 import { fillTemplate } from '../../i18n'
 import { regionName, MYANMAR_REGIONS } from '../../data/myanmar'
-import { STORAGE_KEYS, readJson, writeJson } from '../../lib/storage'
+import { STORAGE_KEYS, removeKey } from '../../lib/storage'
 import { checkoutAttemptKey, checkoutFingerprint, clearCheckoutAttempt } from '../../lib/checkout-attempt'
 import type { DeliveryChoice, MaxxPublicOrder } from '../../types/maxx'
 import { useAuth } from '../../contexts/AuthContext'
@@ -42,10 +42,10 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
   const { notify } = useToast()
 
   const [step, setStep] = useState<Step>(() => (auth.isAuthenticated ? 'details' : 'otp'))
-  const [profile, setProfile] = useState<Profile>(() => ({
-    ...EMPTY_PROFILE,
-    ...readJson<Partial<Profile>>(STORAGE_KEYS.checkoutProfile, {}),
-  }))
+  const [profile, setProfile] = useState<Profile>(() => {
+    removeKey(STORAGE_KEYS.checkoutProfile)
+    return { ...EMPTY_PROFILE }
+  })
   const [phoneInput, setPhoneInput] = useState('')
   const [code, setCode] = useState('')
   const [formError, setFormError] = useState('')
@@ -54,6 +54,14 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
   const [gatesLoading, setGatesLoading] = useState(false)
   const [gatesError, setGatesError] = useState(false)
   const [gatesAttempt, setGatesAttempt] = useState(0)
+
+  // Session restoration runs after this component mounts. A returning
+  // customer should continue checkout without requesting another SMS code.
+  useEffect(() => {
+    if (auth.isAuthenticated && auth.verifiedPhone) {
+      setStep((current) => current === 'otp' ? 'details' : current)
+    }
+  }, [auth.isAuthenticated, auth.verifiedPhone])
 
   useEffect(() => {
     if (!profile.region || profile.choice !== 'bus_gate') { setTransportGates([]); setGatesError(false); setGatesLoading(false); return }
@@ -66,10 +74,6 @@ export function CheckoutFlow({ onCompleted }: { onCompleted: (order: MaxxPublicO
     }).catch(() => { if (active) { setTransportGates([]); setGatesError(true); setGatesLoading(false) } })
     return () => { active = false }
   }, [profile.region, profile.choice, gatesAttempt])
-
-  useEffect(() => {
-    writeJson(STORAGE_KEYS.checkoutProfile, { ...profile, note: '' })
-  }, [profile])
 
   const update = (patch: Partial<Profile>) => setProfile((current) => ({ ...current, ...patch, ...(patch.region !== undefined && patch.region !== current.region ? { transportGateId: '' } : {}) }))
 
